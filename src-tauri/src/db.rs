@@ -376,6 +376,16 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (hash, mods, rate)
     );
     "#,
+    // osu!stable's set folders as last read (stable.rs), so an import reads again only the folders
+    // that changed: `stamp` is the folder's modification time with its difficulties in osu!.db,
+    // `data` what was found in it
+    r#"
+    CREATE TABLE stable_folders (
+        folder TEXT PRIMARY KEY,
+        stamp  TEXT NOT NULL,
+        data   TEXT NOT NULL
+    );
+    "#,
 ];
 
 pub fn open(path: &Path) -> Result<Connection> {

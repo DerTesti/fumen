@@ -891,11 +891,11 @@ mod tests {
         let install = crate::paths::LazerInstall { path: "x".into(), storage: "x".into(), realm_size: 1, realm_modified: 1 };
         crate::lazer::import(&mut conn, Path::new(&json), &install).unwrap();
         let stable = std::env::var_os("FUMEN_TEST_STABLE").and_then(|p| crate::paths::inspect_stable(Path::new(&p)));
+        let db = std::sync::Mutex::new(conn);
         if let Some(st) = &stable {
-            crate::stable::import(&mut conn, st, |_, _| {}).unwrap();
+            crate::stable::import(|| db.lock().unwrap(), st, |_, _| {}).unwrap();
         }
         let songs = stable.as_ref().map(|s| PathBuf::from(&s.songs));
-        let db = std::sync::Mutex::new(conn);
         for round in 0..2 {
             let t = std::time::Instant::now();
             let r = report(&db, Some(Path::new(&storage)), songs.as_deref(), |_, _| {}).unwrap();

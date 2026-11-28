@@ -15,7 +15,7 @@ use std::path::{Component, Path};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rusqlite::{params, Connection};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::db;
 use crate::error::{Error, Result};
@@ -550,7 +550,7 @@ const SOUND_EXTENSIONS: [&str; 5] = ["wav", "ogg", "mp3", "flac", "osb"];
 const VIDEO_EXTENSIONS: [&str; 4] = ["mp4", "webm", "m4v", "mov"];
 
 /// What a set's folder holds that Fumen uses.
-#[derive(Default)]
+#[derive(Default, Serialize, Deserialize)]
 struct Folder {
     /// key → path in the Songs folder
     files: Vec<(String, String)>,
@@ -623,9 +623,21 @@ pub struct StableCounts {
     pub scores: usize,
 }
 
+/// A folder's stamp: its modification time (a file added, removed or renamed changes it) with
+/// its difficulties as osu!.db has them. The same stamp: what was found in it last time still holds.
+fn folder_stamp(songs: &Path, maps: &[&DbMap]) -> Option<String> {
+    let dir = songs.join(clean_rel(&maps[0].folder)?);
+    let meta = std::fs::metadata(dir).ok().filter(|m| m.is_dir())?;
+    let charts: String = maps.iter().map(|m| format!("{}:{}:{}\0", m.md5, m.file, m.audio)).collect();
+    Some(file_key(&charts, maps.len() as u64, modified_ns(&meta)))
+}
+
 /// Replaces the cached stable library with what's in `install` now, atomically. `progress`
-/// gets (folders done, folders).
-pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(u64, u64) + Sync) -> Result<StableCounts> {
+/// gets (folders done, folders). Only folders that changed since the last import are read again
+/// (`stable_folders`). `lock` gives the library's database: it's held only to look up the folders
+/// read last time and to write the result, not while the Songs folder is read (that can take
+/// minutes on a hard disk, and everything else waits on the database meanwhile).
+pub fn import<'c>(lock: impl Fn() -> std::sync::MutexGuard<'c, Connection>, install: &StableInstall, progress: impl Fn(u64, u64) + Sync) -> Result<StableCounts> {
     let dir = Path::new(&install.path);
     let songs = Path::new(&install.songs);
     let osu_db = read_osu_db(&std::fs::read(dir.join("osu!.db"))?)?;
@@ -642,12 +654,29 @@ pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(
         groups.get_mut(&key).unwrap().push(m);
     }
 
-    // the folders, read in parallel (the disk is the bottleneck, not the parsing)
+    // what the folders held last time (none when the Songs folder moved)
+    let (moved, known): (bool, HashMap<String, (String, String)>) = {
+        let conn = lock();
+        let moved = db::get_meta(&conn, "stable.songs")?.as_deref() != Some(install.songs.as_str());
+        let known = if !moved {
+            let mut st = conn.prepare("SELECT folder, stamp, data FROM stable_folders")?;
+            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get::<_, String>(1)?, r.get::<_, String>(2)?))))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        } else {
+            HashMap::new()
+        };
+        (moved, known)
+    };
+
+    // the folders, read in parallel (the disk is the bottleneck, not the parsing); unchanged ones
+    // as they were last time
     let total = order.len() as u64;
     let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).clamp(1, 8);
     let mut folders: Vec<Option<Folder>> = (0..order.len()).map(|_| None).collect();
+    let mut stamps: Vec<Option<String>> = (0..order.len()).map(|_| None).collect();
+    let mut fresh: Vec<bool> = vec![false; order.len()];
     std::thread::scope(|s| {
         let handles: Vec<_> = (0..workers)
             .map(|_| {
@@ -657,7 +686,14 @@ pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(key) = order.get(i) else { break };
                         let maps = &groups[key];
-                        out.push((i, scan_folder(songs, &maps[0].folder, maps)));
+                        let stamp = folder_stamp(songs, maps);
+                        let kept = stamp
+                            .as_ref()
+                            .and_then(|s| known.get(key).filter(|(k, _)| k == s))
+                            .and_then(|(_, data)| serde_json::from_str::<Folder>(data).ok());
+                        let read_now = kept.is_none();
+                        let folder = kept.or_else(|| stamp.as_ref().and_then(|_| scan_folder(songs, &maps[0].folder, maps)));
+                        out.push((i, folder, stamp, read_now));
                         let d = done.fetch_add(1, Ordering::Relaxed) as u64 + 1;
                         if d % 50 == 0 || d == total {
                             progress(d, total);
@@ -668,8 +704,10 @@ pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(
             })
             .collect();
         for h in handles {
-            for (i, f) in h.join().unwrap_or_default() {
+            for (i, f, stamp, read_now) in h.join().unwrap_or_default() {
                 folders[i] = f;
+                stamps[i] = stamp;
+                fresh[i] = read_now;
             }
         }
     });
@@ -678,6 +716,7 @@ pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(
     let scores = std::fs::read(dir.join("scores.db")).ok().map(|b| read_scores_db(&b)).transpose()?.unwrap_or_default();
 
     let mut counts = StableCounts::default();
+    let mut conn = lock();
     let tx = conn.transaction()?;
     tx.execute_batch(
         "DELETE FROM sets WHERE source = 'stable';
@@ -699,6 +738,7 @@ pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(
                 ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25)",
         )?;
         let mut ins_file = tx.prepare("INSERT OR IGNORE INTO stable_files (key, path) VALUES (?1, ?2)")?;
+        let mut files_all: Vec<(&str, &str)> = Vec::new();
 
         for (key, folder) in order.iter().zip(&folders) {
             let Some(folder) = folder else { continue };
@@ -777,11 +817,14 @@ pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(
                     folder.bg_names.get(i).cloned().flatten(),
                 ])?;
             }
-            for (k, rel) in &folder.files {
-                ins_file.execute(params![k, rel])?;
-            }
+            files_all.extend(folder.files.iter().map(|(k, r)| (k.as_str(), r.as_str())));
         }
 
+        // in key order: the table's index fills front to back instead of all over
+        files_all.sort_unstable();
+        for (k, rel) in files_all {
+            ins_file.execute(params![k, rel])?;
+        }
         // the plays, as lazer keeps its own (copies lazer imported itself are left out when read)
         let mut ins_score = tx.prepare(
             "INSERT OR IGNORE INTO scores (id, map_md5, ruleset, total_score, accuracy, max_combo, rank, date, mods,
@@ -814,6 +857,33 @@ pub fn import(conn: &mut Connection, install: &StableInstall, progress: impl Fn(
                 ins_item.execute(params![id, h, i as i64])?;
             }
             counts.collections += 1;
+        }
+    }
+    // the folders as read now, for next time: newly read ones written, gone ones dropped
+    {
+        if moved {
+            tx.execute("DELETE FROM stable_folders", [])?;
+        }
+        let mut put = tx.prepare("INSERT OR REPLACE INTO stable_folders (folder, stamp, data) VALUES (?1, ?2, ?3)")?;
+        let mut drop_one = tx.prepare("DELETE FROM stable_folders WHERE folder = ?1")?;
+        // in key order too
+        let mut by_key: Vec<usize> = (0..order.len()).collect();
+        by_key.sort_unstable_by(|a, b| order[*a].cmp(&order[*b]));
+        for i in by_key {
+            let key = &order[i];
+            match (&folders[i], &stamps[i]) {
+                (Some(f), Some(stamp)) if fresh[i] => {
+                    put.execute(params![key, stamp, serde_json::to_string(f)?])?;
+                }
+                (Some(_), Some(_)) => {}
+                _ => {
+                    drop_one.execute(params![key])?;
+                }
+            }
+        }
+        let now: std::collections::HashSet<&String> = order.iter().collect();
+        for key in known.keys().filter(|k| !now.contains(k)) {
+            drop_one.execute(params![key])?;
         }
     }
     db::set_meta(&tx, "stable.path", &install.path)?;
@@ -861,6 +931,7 @@ pub fn clear(conn: &mut Connection) -> Result<()> {
         "DELETE FROM sets WHERE source = 'stable';
          DELETE FROM lazer_collections WHERE source = 'stable';
          DELETE FROM stable_files;
+         DELETE FROM stable_folders;
          DELETE FROM scores WHERE id LIKE 'st-%';
          DELETE FROM meta WHERE key LIKE 'stable.%';",
     )?;
@@ -1147,6 +1218,14 @@ mod tests {
         assert_eq!(main_bpm(&[], 10_000.0), 0.0);
     }
 
+    /// `import` on a plain connection, as the app does it through its mutex
+    fn import_into(conn: &mut Connection, install: &StableInstall) -> Result<StableCounts> {
+        let m = std::sync::Mutex::new(std::mem::replace(conn, Connection::open_in_memory().unwrap()));
+        let r = import(|| m.lock().unwrap(), install, |_, _| {});
+        *conn = m.into_inner().unwrap();
+        r
+    }
+
     #[test]
     fn imports_a_stable_folder() {
         let root = std::env::temp_dir().join(format!("fumen-stable-import-{}", std::process::id()));
@@ -1171,7 +1250,7 @@ mod tests {
 
         let mut conn = crate::db::open(&root.join("fumen.db")).unwrap();
         let install = crate::paths::inspect_stable(&root).unwrap();
-        let counts = import(&mut conn, &install, |_, _| {}).unwrap();
+        let counts = import_into(&mut conn, &install).unwrap();
         assert_eq!((counts.sets, counts.maps, counts.collections), (1, 1, 1));
 
         let files = load_files(&conn).unwrap();
@@ -1201,13 +1280,24 @@ mod tests {
 
         assert!(is_current(&conn, &install).unwrap());
         assert_eq!(last_counts(&conn).unwrap().maps, 1);
-        // a rescan replaces, never doubles; switching stable off takes it all out
-        import(&mut conn, &install, |_, _| {}).unwrap();
+        // a rescan replaces, never doubles, and takes an unchanged folder as it was
+        let kept: i64 = conn.query_row("SELECT COUNT(*) FROM stable_folders", [], |r| r.get(0)).unwrap();
+        assert_eq!(kept, 1);
+        import_into(&mut conn, &install).unwrap();
         let n: i64 = conn.query_row("SELECT COUNT(*) FROM maps", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 1);
+        let again: String = conn.query_row("SELECT sounds FROM sets", [], |r| r.get(0)).unwrap();
+        assert_eq!(serde_json::from_str::<Vec<(String, String)>>(&again).unwrap().len(), 3);
+        // a file added to the folder: it's read again
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(set.join("soft-hitwhistle.wav"), b"RIFF").unwrap();
+        import_into(&mut conn, &install).unwrap();
+        let more: String = conn.query_row("SELECT sounds FROM sets", [], |r| r.get(0)).unwrap();
+        assert_eq!(serde_json::from_str::<Vec<(String, String)>>(&more).unwrap().len(), 4);
+        // switching stable off takes it all out
         clear(&mut conn).unwrap();
         assert!(!is_current(&conn, &install).unwrap());
-        let left: i64 = conn.query_row("SELECT (SELECT COUNT(*) FROM maps) + (SELECT COUNT(*) FROM stable_files) + (SELECT COUNT(*) FROM lazer_collections)", [], |r| r.get(0)).unwrap();
+        let left: i64 = conn.query_row("SELECT (SELECT COUNT(*) FROM maps) + (SELECT COUNT(*) FROM stable_files) + (SELECT COUNT(*) FROM lazer_collections) + (SELECT COUNT(*) FROM stable_folders)", [], |r| r.get(0)).unwrap();
         assert_eq!(left, 0);
         drop(conn);
         let _ = std::fs::remove_dir_all(root);
@@ -1229,7 +1319,7 @@ mod tests {
         }
         let mut conn = crate::db::open(&dir.join("library.db")).unwrap();
         let install = crate::paths::inspect_stable(&crate::paths::default_stable_dir().unwrap()).expect("osu!stable isn't installed");
-        println!("{:?}", import(&mut conn, &install, |_, _| {}).unwrap());
+        println!("{:?}", import_into(&mut conn, &install).unwrap());
         let files = crate::paths::Files { lazer: None, stable: std::sync::Arc::new(load_files(&conn).unwrap()) };
         let pending: Vec<String> = crate::charts::pending(&conn).unwrap().into_iter().filter(|h| files.stable.keys.contains_key(h)).collect();
         let rows = crate::charts::analyse_batch(&files, &pending);
@@ -1266,7 +1356,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let mut conn = crate::db::open(&path).unwrap();
         let t = std::time::Instant::now();
-        let counts = import(&mut conn, &install, |_, _| {}).unwrap();
+        let counts = import_into(&mut conn, &install).unwrap();
         println!("imported {counts:?} in {:?}", t.elapsed());
         let without: i64 = conn.query_row("SELECT COUNT(*) FROM maps WHERE hash IS NULL", [], |r| r.get(0)).unwrap();
         let no_bg: i64 = conn.query_row("SELECT COUNT(*) FROM sets WHERE bg IS NULL", [], |r| r.get(0)).unwrap();

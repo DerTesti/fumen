@@ -823,7 +823,7 @@ fn run_scan(app: &AppHandle, state: &AppState) -> Result<ImportCounts> {
                 stable::last_counts(&state.db())?
             } else {
                 emit("stable", 0, 1);
-                stable::import(&mut state.db(), st, |done, total| emit("stable", done, total))?
+                stable::import(|| state.db(), st, |done, total| emit("stable", done, total))?
             };
             counts.sets += c.sets;
             counts.maps += c.maps;
