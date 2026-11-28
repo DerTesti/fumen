@@ -974,6 +974,7 @@ function initLivePlays(): void {
         closeFullscreen();
         followOpened = false;
         show();
+        afterPlay = { md5: p.md5 ?? "", route: { name: "score", id: p.id } };
       }, finaleLeft());
       return;
     }
@@ -1027,7 +1028,9 @@ function initFollow(): void {
       visit = null;
       if (!v || !md5 || v.md5 !== md5 || v.tries.some((a) => a.outcome === "pass")) return;
       const fail = [...v.tries].reverse().find((a) => a.outcome === "fail");
-      if (fail) go({ name: "tries", md5, at: fail.id });
+      if (!fail) return;
+      go({ name: "tries", md5, at: fail.id });
+      afterPlay = { md5, route: { name: "tries", md5, at: fail.id } };
     }, LAST_TRY_WAIT);
   });
 }
@@ -1049,7 +1052,10 @@ function initSongSelect(): void {
     if (!map || !snap || follow.current !== now.md5) return;
     pickPpMods(map.mode, now.play.modList);
     const here = current();
-    if (fullscreenOpen() || !SELECT_FROM.has(here.name)) return;
+    // the score or tries page a play opened gives way once another song is picked
+    const played = afterPlay && sameRoute(here, afterPlay.route) ? afterPlay : null;
+    if (fullscreenOpen() || !(SELECT_FROM.has(here.name) || (played && played.md5 !== now.md5))) return;
+    if (played) afterPlay = null;
     go({ name: "set", id: snap.sets[map.set].id, map: map.id }, { replace: here.name === "set" });
   };
   follow.bus.on("tosu", (now) => {
@@ -1070,6 +1076,11 @@ function initSongSelect(): void {
 const SELECT_FROM = new Set<Route["name"]>(["home", "library", "set", "collection"]);
 /** ms osu!'s song select has to rest on a map before Fumen shows it */
 const SELECT_SETTLE = 350;
+
+/** the score or tries page a play in osu! opened, and that play's map: song select may leave it
+ * for another song (initSongSelect) */
+let afterPlay: { md5: string; route: Route } | null = null;
+const sameRoute = (a: Route, b: Route): boolean => JSON.stringify(a, Object.keys(a).sort()) === JSON.stringify(b, Object.keys(b).sort());
 
 /** the visualizer is open because a map started in osu! (initFollow) */
 let followOpened = false;
