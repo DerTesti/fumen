@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.5.8",
+    "date": "2026-11-28",
+    "en": [
+      "Fix: Importing a big osu!stable library no longer freezes Fumen at 94%. Fumen stays usable while it reads the Songs folder, and later imports only read the folders that changed, so they go much faster."
+    ],
+    "de": [
+      "Fix: Der Import einer großen osu!stable-Library friert Fumen nicht mehr bei 94 % ein. Fumen bleibt bedienbar, während es den Songs-Ordner liest, und spätere Importe lesen nur noch die Ordner, die sich geändert haben. Das geht deutlich schneller."
+    ]
+  },
+  {
     "version": "1.5.7",
     "date": "2026-11-28",
     "en": [
