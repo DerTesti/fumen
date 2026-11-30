@@ -143,10 +143,10 @@ Fumen stands on a lot of great work, all under MIT:
 [Etterna](https://github.com/etternagame/etterna)'s MinaCalc for MSD,
 [rosu-pp](https://github.com/MaxOhn/rosu-pp) (through [rosu-pp-gemini](https://github.com/Raregendary/rosu-pp-gemini)) for star ratings and pp,
 [ManiaMapAnalyser](https://github.com/LeoBlackMT/osumania_map_analyser) for patterns and dans,
-[mania-tracker](https://github.com/aleju03/mania-hub) for the vibro detection,
-and the mirrors [osu.direct](https://osu.direct), [nekoha.moe](https://mirror.nekoha.moe), [catboy.best](https://catboy.best), [beatconnect.io](https://beatconnect.io), [sayobot.cn](https://osu.sayobot.cn) and [nerinyan.moe](https://nerinyan.moe).
+[mania-tracker](https://github.com/aleju03/mania-hub) for the vibro detection, the mirrors [osu.direct](https://osu.direct), [nekoha.moe](https://mirror.nekoha.moe), [catboy.best](https://catboy.best), [beatconnect.io](https://beatconnect.io), [sayobot.cn](https://osu.sayobot.cn), [nerinyan.moe](https://nerinyan.moe).
 The full list is in [THIRD_PARTY.md](THIRD_PARTY.md).
 
+And also **big thanks** to [t1ggydev](https://github.com/t1ggydev) for his great work on the osu!standard skill page!
 ## Licence
 
 Fumen is free software under the [GPL-3.0 or later](LICENSE): use it, change it and pass it on, as long as what you pass on stays under the same licence. Parts from other projects keep their own licences ([LICENSES](LICENSES)). A fork is welcome, under another name.
