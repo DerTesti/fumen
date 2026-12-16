@@ -37,7 +37,7 @@ use crate::error::{Error, Result};
 /// The tested-versions list as committed (also the fallback while GitHub can't be reached).
 const BUNDLED_COMPAT: &str = include_str!("../../lazer-compat.json");
 /// …and where the latest one is read from.
-pub const COMPAT_URL: &str = "https://raw.githubusercontent.com/EpicSpieler/fumen/main/lazer-compat.json";
+pub const COMPAT_URL: &str = "https://raw.githubusercontent.com/DerTesti/fumen/main/lazer-compat.json";
 
 static IMPORTER_DLL: &[u8] = include_bytes!("../binaries/fumen-import/fumen-import.dll");
 /// the importer's launcher, built for the system (and processor) Fumen is built for
