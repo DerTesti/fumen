@@ -1,18 +1,35 @@
 # Dependabot: weekly update PRs for the Actions (pinned to commits), npm and Cargo, and security
-# alerts for all of them.
+# alerts for all of them. Small updates come together, one PR for each of the three; big ones
+# (a new major version) come on their own, as they need a look.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # the types of the Node the project runs on (22, also in the workflows)
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: cargo
     directory: /src-tauri
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      cargo:
+        patterns: ["*"]
+        update-types: [minor, patch]
