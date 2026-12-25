@@ -93,8 +93,8 @@ function device(): AudioContext {
 }
 
 /** Ahead of sounds that have to be on time. */
-export function wakeSounds(): void {
-  if (loudness() > 0) void device().resume();
+export function wakeSounds(volume = loudness()): void {
+  if (volume > 0) void device().resume();
 }
 
 /** Plays one, as loud as the settings say unless told otherwise, `higher` by that part of its pitch. */

@@ -3,8 +3,11 @@
  * note, and then the slant cuts the new design free from the right, its Home building up behind the edge.
  *
  * Under it all lies the browser's last picture of the old page (public/unveil.js). What moves for long only
- * moves by transform, so the app starting up behind it doesn't make it stutter. */
+ * moves by transform, so the app starting up behind it doesn't make it stutter.
+ *
+ * It always has its sounds, also with SFX at 0: whether you want them otherwise is asked right after it. */
 import { whenAt } from "../lib/easing";
+import { DEFAULT_PREFS, store } from "../lib/store";
 import { clickSound, sliderSound, wakeSounds } from "./click-sounds";
 import { reduceMotion } from "./controls";
 import { arrive } from "./motion";
@@ -73,6 +76,7 @@ export async function unveil(app: HTMLElement, view: HTMLElement | null): Promis
     return from.end();
   }
 
+  const loud = store.prefs.clickSounds || DEFAULT_PREFS.clickSounds;
   const W = innerWidth;
   const H = innerHeight;
   /** a slanted edge stands this far out at its ends */
@@ -104,14 +108,14 @@ export async function unveil(app: HTMLElement, view: HTMLElement | null): Promis
   logo.innerHTML = `${MARK}<b>${[..."Fumen"].map((c) => `<span><i>${c}</i></span>`).join("")}</b><em><span>1.6</span></em>`;
   stage.append(logo);
   const strips = [plate("uv-dark", "#181014"), plate("uv-light", "#fff")];
-  wakeSounds();
+  wakeSounds(loud);
   await settled();
 
   // the old design is pushed aside a little
   const root = document.documentElement;
   if (picture) move(root, [{ transform: "none" }, { transform: `translateX(${-W * 0.1}px)` }], { duration: PLATE + 200, pseudoElement: "::view-transition-old(root)" });
   plates.forEach((el, i) => move(el, way(), { duration: PLATE, delay: i * STAGGER }));
-  at(60, () => clickSound("wave-pop-in"));
+  at(60, () => clickSound("wave-pop-in", loud));
 
   // the mark: its notes fall as in a chart, all at one speed, and each brings a letter
   logo.classList.add("on");
@@ -124,7 +128,7 @@ export async function unveil(app: HTMLElement, view: HTMLElement | null): Promis
     const time = 430;
     move(note, [{ translate: `0 ${-fall}px` }, { translate: "0 0" }], { duration: time, delay: lands - time, easing: "linear" });
     move(note, [{ scale: "1.22 .62" }, { scale: ".95 1.1", offset: 0.4 }, { scale: "1 1" }], { duration: 300, delay: lands, easing: "ease-out", fill: "none" });
-    if (i !== all.length - 1) at(lands, () => sliderSound(0.15 + n * 0.25));
+    if (i !== all.length - 1) at(lands, () => sliderSound(0.15 + n * 0.25, loud));
   });
   logo.querySelectorAll("b i").forEach((letter, i) =>
     move(letter, [{ transform: "translateY(112%) rotate(7deg)" }, { transform: "none" }], { duration: 520, delay: FIRST - 40 + i * BEAT * 0.8, easing: "cubic-bezier(.2, 1.25, .35, 1)" }),
@@ -141,7 +145,7 @@ export async function unveil(app: HTMLElement, view: HTMLElement | null): Promis
   /** ms after the cut set out until its edge is at a place across the window (0 to 1) */
   const passes = (x: number): number => whenAt((start - x * W) / (start - stop), EASE) * ACROSS;
   at(CUT, () => {
-    clickSound("overlay-big-pop-in");
+    clickSound("overlay-big-pop-in", loud);
     if (view?.isConnected) arrive(view, passes);
     for (const el of app.querySelectorAll<HTMLElement>(".toolbar > *, .nav > *")) {
       const r = el.getBoundingClientRect();
