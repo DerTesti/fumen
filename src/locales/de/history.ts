@@ -22,6 +22,10 @@ export const history: Record<string, string> = {
   "Log in with osu! to see them with their pp, from every computer you play on.":
     "Melde dich mit osu! an, um sie mit ihren pp zu sehen, von jedem Computer, auf dem du spielst.",
   "Nothing played here yet": "Hier noch nichts gespielt",
+  "Hide fails": "Fails ausblenden",
+  "Takes failed plays out of this list. They stay saved.": "Nimmt gefailte Plays aus dieser Liste. Gespeichert bleiben sie.",
+  "Nothing but fails here": "Hier gibt es nur Fails",
+  "Turn off “Hide fails” to see them.": "Schalte „Fails ausblenden“ aus, um sie zu sehen.",
   "Counts are the scores osu!lazer kept on this computer.": "Gezählt werden die Scores, die osu!lazer auf diesem Computer behalten hat.",
   "Logged in, osu!'s play counts (every try, every computer) come in too.":
     "Angemeldet kommen auch die Play-Zahlen von osu! dazu (jeder Versuch, jeder Computer).",

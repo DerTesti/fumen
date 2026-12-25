@@ -22,8 +22,10 @@ import { pools } from "./de/pools";
 import { matches } from "./de/matches";
 import { visualizer } from "./de/visualizer";
 import { obs } from "./de/obs";
+import { tours } from "./de/tours";
+import { feedback } from "./de/feedback";
 
 /** what Fumen's Rust side says, for fromRust() (apart: the code doesn't name these texts) */
 export { rust } from "./de/rust";
 
-export const de: Record<string, string> = { ...common, ...shell, ...settings, ...player, ...menus, ...home, ...library, ...set, ...chart, ...history, ...skills, ...osuStandard, ...manage, ...live, ...pools, ...matches, ...visualizer, ...obs };
+export const de: Record<string, string> = { ...common, ...shell, ...settings, ...player, ...menus, ...home, ...library, ...set, ...chart, ...history, ...skills, ...osuStandard, ...manage, ...live, ...pools, ...matches, ...visualizer, ...obs, ...tours, ...feedback };

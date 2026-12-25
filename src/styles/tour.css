@@ -1,0 +1,45 @@
+/* ===========================================================================
+   A page explains itself (ui/tour.ts): the window goes dark but for one thing,
+   and a card beside it says what that is.
+   =========================================================================== */
+
+/* over the app, under dialogs (5000) */
+.tour { position: fixed; inset: 0; z-index: 4500; overflow: hidden; pointer-events: none; animation: backdrop-in .2s linear; }
+.tour.closing { animation: backdrop-out .22s linear forwards; }
+
+/* the light is a hole: all the dark is its shadow */
+.tour-light { position: absolute; left: 0; top: 0; border-radius: var(--r-xl); box-shadow: 0 0 0 3px var(--accent), 0 0 0 200vmax rgb(0 0 0 / .7); }
+
+/* what keeps clicks from the page; the window's own buttons still work, and the bar still moves the window */
+.tour-catch { position: absolute; inset: var(--topbar-h) 0 0; pointer-events: auto; }
+.tour-catch.is-bar { inset: 0 132px auto 0; height: var(--topbar-h); }
+:root.mac .tour-catch.is-bar { right: 0; }
+.tour.closing > * { pointer-events: none; }
+
+.tour-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 372px;
+  max-width: calc(100vw - 28px);
+  padding: 23px 22px 17px;
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-4), 0 0 0 1px var(--stroke);
+  pointer-events: auto;
+  animation: tour-card-in .45s var(--ease-bounce) .14s backwards;
+}
+@keyframes tour-card-in { from { opacity: 0; scale: .88; } }
+/* the page's colour along its top edge, as on a dialog */
+.tour-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 6px; border-radius: var(--r-xl) var(--r-xl) 0 0; background: linear-gradient(100deg, var(--accent) 34%, color-mix(in srgb, var(--accent) 45%, transparent) 34.2% 55%, color-mix(in srgb, var(--accent) 18%, transparent) 55.2%); }
+
+.tour-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.tour-head h2 { font-size: var(--fs-18); line-height: 1.25; }
+.tour-said p { margin-top: 6px; font-size: var(--fs-13); line-height: 1.5; color: var(--t2); }
+/* a tick for each thing, lit as far as it has come */
+.tour-ticks { flex: none; display: flex; gap: 4px; padding-top: 6px; }
+.tour-ticks > i { width: 6px; height: 13px; border-radius: 1.5px; background: var(--surface-3); transform: skewX(var(--shear)); transition: background-color .2s linear; }
+.tour-ticks > i.on { background: var(--accent); }
+
+.tour-acts { display: flex; align-items: center; justify-content: flex-end; gap: 7px; margin-top: 18px; }
+.tour-acts > [data-act="skip"] { margin: 0 auto 0 -14px; }

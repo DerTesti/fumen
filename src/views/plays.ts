@@ -83,7 +83,7 @@ export class MapPlays {
 function row(p: Play, mapMode: number, isBest: boolean): string {
   const g = rankInfo(p.rank);
   // a convert: say which ruleset it was played in
-  const mods = [p.mode !== mapMode ? (MODE_SHORT[p.mode as 0] ?? p.ruleset ?? "") : "", modsText(p)].filter(Boolean).join(" · ");
+  const mods = [p.mode !== mapMode ? (MODE_SHORT[p.mode as 0] ?? p.ruleset ?? "") : "", modsText(p)].filter(Boolean).join(" ");
   return `
     <div class="mplay${p.failed ? " failed" : ""}${isBest ? " best" : ""}">
       <span class="mplay-when" data-tip="${playWhenTip(p)}">${playWhen(p.date)}</span>
@@ -110,7 +110,7 @@ function accuracyGraph(passes: Play[], best: Play | undefined): string {
   const y = (a: number) => (1 - (a - lo) / (hi - lo)) * 100;
   const line = passes.map((p, i) => `${x(i).toFixed(2)},${y(p.acc).toFixed(2)}`).join(" ");
   const dots = passes
-    .map((p, i) => `<i class="acc-dot${p === best ? " best" : ""}" style="left:${x(i).toFixed(2)}%;top:${y(p.acc).toFixed(2)}%" data-tip="${esc(`${pct(p.acc)} · ${date(p.date)}`)}"></i>`)
+    .map((p, i) => `<i class="acc-dot${p === best ? " best" : ""}" style="left:${x(i).toFixed(2)}%;top:${y(p.acc).toFixed(2)}%" data-tip="${esc(`${pct(p.acc)}, ${date(p.date)}`)}"></i>`)
     .join("");
   return `
     <div class="acc-graph">

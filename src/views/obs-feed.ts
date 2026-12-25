@@ -216,7 +216,8 @@ async function sendPlayer(): Promise<void> {
 async function sendSession(): Promise<void> {
   const job = ++sessionJob;
   const now = Date.now();
-  const all = await api.attemptsSince(now - SESSION_MAX).catch(() => [] as Attempt[]);
+  // the ones below zero are made up (lib/sample): none of those on a stream
+  const all = (await api.attemptsSince(now - SESSION_MAX).catch(() => [] as Attempt[])).filter((a) => (a.id ?? 0) >= 0);
   if (job !== sessionJob) return;
   const start = sessionStartOf(all, now, store.prefs.obs?.sessionFrom ?? 0);
   const tries = all.filter((a) => a.started >= start).sort((a, b) => a.started - b.started);

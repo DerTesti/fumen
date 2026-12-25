@@ -7,9 +7,9 @@ import { icon } from "./icons";
 import { t } from "../lib/i18n";
 
 const RATE_PRESETS = [
-  { rate: 0.75, label: "HT", pitched: "DC", tip: t("Half Time · {rate}×", { rate: fixed(0.75, 2) }), pitchedTip: t("Daycore · {rate}×", { rate: fixed(0.75, 2) }) },
+  { rate: 0.75, label: "HT", pitched: "DC", tip: t("Half Time, {rate}×", { rate: fixed(0.75, 2) }), pitchedTip: t("Daycore, {rate}×", { rate: fixed(0.75, 2) }) },
   { rate: 1, label: "1×", pitched: "1×", tip: t("Normal speed"), pitchedTip: t("Normal speed") },
-  { rate: 1.5, label: "DT", pitched: "NC", tip: t("Double Time · {rate}×", { rate: fixed(1.5, 1) }), pitchedTip: t("Nightcore · {rate}×", { rate: fixed(1.5, 1) }) },
+  { rate: 1.5, label: "DT", pitched: "NC", tip: t("Double Time, {rate}×", { rate: fixed(1.5, 1) }), pitchedTip: t("Nightcore, {rate}×", { rate: fixed(1.5, 1) }) },
 ];
 
 export function rateControlHtml(): string {

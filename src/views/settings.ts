@@ -1,6 +1,8 @@
 /* settings.ts — osu! account, library source, appearance, about. The categories in a list beside
  * them, one shown at a time; the search goes through all of them. Adjacent rows merge into one
  * group. */
+import { switchDesign, type Design } from "../design";
+import { noteSound, rangeSound } from "../ui/click-sounds";
 import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api, asApiError, isLinux, isMac, isTauri } from "../lib/api";
@@ -28,6 +30,9 @@ import { openHudEditor } from "./hud-editor";
 import { cue, newSession } from "./obs-feed";
 import { mountObsSettings } from "./obs-settings";
 import { overlayEvents, overlayPort, startOverlay, stopOverlay, syncKeys } from "./overlay";
+import { samplesOn, say, switchSamples } from "../lib/sample/switch";
+import { unveilAgain } from "../lib/unveil-state";
+import { TOUR_PAGES, tourAgain, tourName } from "./tours";
 
 // the osu! login outlives the view: it waits for the browser while you look elsewhere
 let account: OsuAccount | null = null;
@@ -117,6 +122,8 @@ function fadeRow(key: "fadeIn" | "fadeOut", title: string, desc: string, v: numb
     </div>`;
 }
 
+const soundLabel = (v: number): string => (v > 0 ? `${Math.round(v * 100)} %` : t("Off"));
+
 export class SettingsView {
   readonly el: HTMLElement;
   private offs: (() => void)[] = [];
@@ -156,6 +163,12 @@ export class SettingsView {
     this.el.addEventListener("change", (e) => this.onChange(e));
     this.el.addEventListener("input", (e) => {
       const input = e.target as HTMLInputElement;
+      if (input.dataset.clickSounds !== undefined) {
+        const v = +input.value / 100;
+        setPrefs({ clickSounds: v });
+        input.parentElement!.querySelector(".s-fade-val")!.textContent = soundLabel(v);
+        return rangeSound(input);
+      }
       const key = input.dataset.fade as "fadeIn" | "fadeOut" | undefined;
       if (!key) return;
       const v = +input.value / 10;
@@ -176,10 +189,12 @@ export class SettingsView {
     const head = (id: SettingsSection): string => `<h2 class="settings-title">${SECTIONS.find((s) => s.id === id)!.label()}</h2>`;
     this.el.innerHTML = `
       <div class="settings">
-        <header class="view-head"><div><h1 class="view-title">${t("Settings")}</h1></div></header>
+        <header class="view-head">
+          <div><h1 class="view-title">${t("Settings")}</h1></div>
+          <label class="settings-search search">${icon("search", "search-ic")}<input type="search" spellcheck="false" placeholder="${t("Search settings")}" aria-label="${t("Search settings")}" /></label>
+        </header>
         <div class="settings-body">
         <nav class="settings-nav" aria-label="${t("Settings")}">
-          <label class="settings-search">${icon("search")}<input type="search" spellcheck="false" placeholder="${t("Search settings")}" aria-label="${t("Search settings")}" /></label>
           <div class="settings-nav-list" role="tablist" aria-orientation="vertical">
             ${SECTIONS.map(
               (s) =>
@@ -237,6 +252,16 @@ export class SettingsView {
             </div>
           </div>
           <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-title">${t("Design")}</div>
+              <div class="setting-desc">${t("Fumen's window starts again in it. The classic one is Fumen's look from before 1.6, without new features.")}</div>
+            </div>
+            <div class="seg-pill" data-seg="design">
+              <button type="button" data-v="new" class="active">${t("New design")}</button>
+              <button type="button" data-v="classic" class="">${t("Classic")}</button>
+            </div>
+          </div>
+          <div class="setting-row">
             <div class="setting-text"><div class="setting-title">${t("Theme")}</div></div>
             <div class="seg-pill" data-seg="theme">
               <button type="button" data-v="dark" class="${p.theme === "dark" ? "active" : ""}">${t("Dark")}</button>
@@ -247,9 +272,10 @@ export class SettingsView {
           <div class="setting-row">
             <div class="setting-text">
               <div class="setting-title">${t("Accent colour")}</div>
-              <div class="setting-desc">${t("\"From artwork\" picks it up from the background of what you're looking at or listening to.")}</div>
+              <div class="setting-desc">${t("Each page in its own colour, the colour of the artwork you're looking at or listening to, or always the same one.")}</div>
             </div>
             <div class="seg-pill" data-seg="accentMode">
+              <button type="button" data-v="section" class="${p.accentMode === "section" ? "active" : ""}">${t("Per page")}</button>
               <button type="button" data-v="dynamic" class="${p.accentMode === "dynamic" ? "active" : ""}">${t("From artwork")}</button>
               <button type="button" data-v="fixed" class="${p.accentMode === "fixed" ? "active" : ""}">${t("Fixed")}</button>
             </div>
@@ -259,13 +285,6 @@ export class SettingsView {
             <div class="swatches">
               ${ACCENT_PRESETS.map((a) => `<button type="button" class="swatch${p.accent === a.color ? " active" : ""}" data-accent="${a.color}" style="--c:${a.color}" data-tip="${a.label}"></button>`).join("")}
             </div>
-          </div>
-          <div class="setting-row">
-            <div class="setting-text">
-              <div class="setting-title">${t("Ambient background")}</div>
-              <div class="setting-desc">${t("A soft, blurred version of the current artwork behind the app.")}</div>
-            </div>
-            <input type="checkbox" role="switch" data-pref="ambient" ${p.ambient ? "checked" : ""} />
           </div>
           <div class="setting-row">
             <div class="setting-text">
@@ -294,6 +313,16 @@ export class SettingsView {
           </div>
           ${fadeRow("fadeIn", t("Fade in"), t("How softly a song comes in after another one."), p.fadeIn)}
           ${fadeRow("fadeOut", t("Fade out"), t("How softly a song goes before the next one: at its end, and when you skip it."), p.fadeOut)}
+          <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-title">${t("SFX")}</div>
+              <div class="setting-desc">${t("osu!lazer's sounds when you click, type or move the mouse onto something. At 0 they're off.")}</div>
+            </div>
+            <div class="setting-range">
+              <input type="range" data-click-sounds min="0" max="100" step="5" value="${Math.round(p.clickSounds * 100)}" style="--pct:${p.clickSounds * 100}%" aria-label="${t("SFX")}" />
+              <b class="num s-fade-val">${soundLabel(p.clickSounds)}</b>
+            </div>
+          </div>
         </section>
 
         <section class="settings-section" data-section="play" role="tabpanel">
@@ -380,6 +409,38 @@ export class SettingsView {
               <div class="setting-title about-version">Fumen ${esc(this.version)}</div>
               <div class="setting-desc">${t("Fumen reads osu!lazer's database from a private copy. Beatmaps and collections you put into lazer go in through lazer's own code: while lazer is closed only on versions tested with Fumen and with a backup of its database first, while it's open beatmaps are handed to lazer, which adds them itself.")}</div>
             </div>
+          </div>
+          ${
+            __SAMPLES__
+              ? `<div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-title">${say("Test data", "Testdaten")}</div>
+              <div class="setting-desc">${say(
+                "Two made-up weeks of plays and a finished tournament over your own data, to see the pages full. Nothing of it is saved. Fumen's window starts again with it.",
+                "Zwei erfundene Wochen mit Plays und ein fertiges Turnier über deinen eigenen Daten, damit du die Seiten voll siehst. Gespeichert wird davon nichts. Das Fenster startet dabei neu.",
+              )}</div>
+            </div>
+            <input type="checkbox" role="switch" data-setting="samples" aria-label="${say("Test data", "Testdaten")}" ${samplesOn() ? "checked" : ""} />
+          </div>`
+              : ""
+          }
+          ${
+            __SAMPLES__
+              ? `<div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-title">${say("The first start after the update", "Erster Start nach dem Update")}</div>
+              <div class="setting-desc">${say("How the new design takes the old one's place, as somebody with 1.5 sees it once.", "So löst das neue Design das alte ab. Wer von 1.5 kommt, sieht das genau einmal.")}</div>
+            </div>
+            <button class="btn s-unveil" type="button">${say("Play", "Abspielen")}</button>
+          </div>`
+              : ""
+          }
+          <div class="setting-row">
+            <div class="setting-text">
+              <div class="setting-title">${t("Tutorial")}</div>
+              <div class="setting-desc">${t("A short tour of each page: what's on it and what you can do there.")}</div>
+            </div>
+            <button class="btn s-tour" type="button"${store.snap ? "" : " disabled"}>${t("Start")}</button>
           </div>
           <div class="setting-row">
             <div class="setting-text">
@@ -594,7 +655,7 @@ export class SettingsView {
     if (!picked)
       desc = t("A Bluetooth chest strap or watch that shares your pulse, like Moofit's, Polar's or Garmin's. Fumen keeps your pulse with every try at a map and shows it after the play and in History. The live overlay can show it too.");
     else if (s.state === "on")
-      desc = `<span class="s-tosu-on">${t("Connected")}</span> · ${name} · <span class="s-heart-now">${this.pulseText()}</span>${s.battery !== null ? ` · ${t("Battery {n} %", { n: s.battery })}` : ""}`;
+      desc = `<span class="s-tosu-on">${t("Connected")}</span>: ${name}, <span class="s-heart-now">${this.pulseText()}</span>${s.battery !== null ? `, ${t("Battery {n} %", { n: s.battery })}` : ""}`;
     else if (s.state === "lost")
       desc = `${t("{name} isn't there right now. Fumen keeps trying.", { name })}${s.message ? `<br><span class="setting-path">${esc(s.message)}</span>` : ""}`;
     else desc = t("Connecting to {name}…", { name });
@@ -679,7 +740,7 @@ export class SettingsView {
     const running = st.running || follow.connected;
     const where = st.path ? `<br><span class="setting-path">${esc(st.path)}</span>` : "";
     const desc = running
-      ? `<span class="s-tosu-on">${t("Running")}</span>${follow.connected ? ` · ${t("Fumen hears it")}` : ""}${where}`
+      ? `<span class="s-tosu-on">${t("Running")}</span>${follow.connected ? `, ${t("Fumen hears it")}` : ""}${where}`
       : st.path
         ? `${t("Not running. It starts with osu! when that's on below, or start it now.")}${where}`
         : t("Not found. tosu is a free app that reads osu! while it runs, made for stream overlays. Get it from tosu.app, unzip it anywhere and pick tosu.exe here; Fumen remembers it.");
@@ -841,7 +902,7 @@ export class SettingsView {
         tn(l.replays, "{n} replay", "{n} replays"),
         t("{used} of {limit}", { used: bytes(l.bytes), limit: bytes(l.limit) }),
         t("saved {when}", { when: relativeTime(s.at ?? Date.now()) }),
-      ].join(" · ");
+      ].join(", ");
     } else if (on) status = t("Saved after you play and when the library updates.");
     row.innerHTML = `
       <div class="setting-text">
@@ -1097,8 +1158,9 @@ export class SettingsView {
     }
     const seg = target.closest<HTMLElement>(".seg-pill [data-v]");
     if (seg) {
-      const key = seg.parentElement!.dataset.seg as "theme" | "accentMode" | "lang";
+      const key = seg.parentElement!.dataset.seg as "theme" | "accentMode" | "lang" | "design";
       seg.parentElement!.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b === seg));
+      if (key === "design") return void flushPrefs().finally(() => switchDesign(seg.dataset.v as Design));
       if (key === "lang") {
         switchLang(seg.dataset.v as "en" | "de", (l) => {
           setPrefs({ lang: l });
@@ -1110,6 +1172,11 @@ export class SettingsView {
       if (key === "accentMode") this.el.querySelector<HTMLElement>(".setting-swatches")!.hidden = seg.dataset.v !== "fixed";
       applyAppearance();
       return;
+    }
+    const tour = target.closest(".s-tour");
+    if (tour) {
+      const pages = TOUR_PAGES.map((p) => ({ label: tourName[p], action: () => tourAgain(p) }));
+      return void openMenu(tour, [{ label: t("All pages"), action: () => tourAgain() }, "sep", ...pages], { minWidth: 180 });
     }
     const obsAct = target.closest<HTMLElement>("[data-obs-act]")?.dataset.obsAct;
     if (obsAct === "arrange") return openHudEditor();
@@ -1162,6 +1229,7 @@ export class SettingsView {
     }
     if (target.closest(".s-update-check")) return checkForUpdate(true);
     if (target.closest(".s-changelog")) return openChangelog();
+    if (__SAMPLES__ && target.closest(".s-unveil")) return void flushPrefs().finally(unveilAgain);
     if (target.closest(".s-render-test")) {
       // the song that's loaded, for the test with sound
       if (player.audio.currentSrc) sessionStorage.setItem("fumen.renderTestSong", player.audio.currentSrc);
@@ -1181,6 +1249,7 @@ export class SettingsView {
     }
     if (target.closest(".s-rescan")) {
       const res = await runScan();
+      if (res.ok) noteSound("bss-complete");
       if (res.ok) toast(t("Library imported"), { kind: "success" });
       else toast(res.error.message, { kind: "danger", timeout: 6000 });
       return;
@@ -1272,6 +1341,8 @@ export class SettingsView {
       void this.setOnline(input);
     } else if (input.dataset.setting === "cloudScores") {
       void this.setCloudScores(input);
+    } else if (__SAMPLES__ && input.dataset.setting === "samples") {
+      void switchSamples(input.checked);
     } else if (input.dataset.setting === "autoRescan") {
       api.updateSettings({ autoRescan: input.checked }).then((s) => (store.settings = s));
     } else if (input.dataset.setting === "useStable") {

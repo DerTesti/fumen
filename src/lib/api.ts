@@ -59,6 +59,10 @@ export const api = {
   setOnline: (on: boolean) => invoke<Settings>("set_online", { on }),
   /** the block check; `ask`: from the block page, also with the online features off */
   checkBlock: (ask: boolean) => invoke<FumenBlock | null>("check_block", { ask }),
+  /** what Fumen shows right now, as a PNG (Windows) */
+  pagePicture: () => invoke<ArrayBuffer>("page_picture"),
+  /** to Fumen's maker (views/feedback.ts); `images`: JPEGs as base64 */
+  sendFeedback: (feedback: { kind: string; text: string; contact: string; data: [string, string][]; errors: string[]; images: string[] }) => invoke<void>("send_feedback", { feedback }),
   notedBlock: () => invoke<FumenBlock | null>("noted_block"),
   updateSettings: (patch: Partial<Settings> | Record<string, unknown>) => invoke<Settings>("update_settings", { patch }),
   inspectLazerPath: (path: string) => invoke<LazerInstall | null>("inspect_lazer_path", { path }),
@@ -177,7 +181,7 @@ export const api = {
   /** a score's replay from osu!, downloaded once and kept */
   getOnlineReplay: (id: number) => invoke<ReplayData>("get_online_replay", { id }),
   getSkins: () => invoke<SkinList>("get_skins"),
-  /** [filename, sha256] per file */
+  /** [filename, sha256] per file, for osu!stable's skins [filename, address (fumenUrl)] */
   async getSkinFiles(id: string): Promise<[string, string][]> {
     const raw = await invoke<ArrayBuffer | [string, string][]>("get_skin_files", { id });
     if (raw instanceof ArrayBuffer) return JSON.parse(new TextDecoder().decode(raw)) as [string, string][];

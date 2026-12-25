@@ -21,7 +21,7 @@ import { openMatchDialog } from "./match-dialog";
 import { onStream, setOnStream } from "./overlay";
 import { chartStars } from "./pool-picker";
 
-const SIDE_COLOR: Record<Side, string> = { red: "#ff6b7a", blue: "#6ea8fe" };
+const SIDE_COLOR: Record<Side, string> = { red: "var(--red-ink)", blue: "var(--blue-ink)" };
 
 const whenFormat = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 export const matchWhen = (ms: number): string => whenFormat.format(new Date(ms));
@@ -29,11 +29,11 @@ export const matchWhen = (ms: number): string => whenFormat.format(new Date(ms))
 /** "Red" / the player's name */
 export const sideName = (m: Match, side: Side): string => (side === "red" ? m.red : m.blue) || (side === "red" ? t("Red") : t("Blue"));
 
-/** What a match is at, in a few words: "Sat 1 Aug, 18:00 · in 2 hours", "3 – 2", "Live · 1 – 1". */
-export function matchLine(m: Match, s: MatchState): string {
+/** What a match is at, in a few words: "Sat 1 Aug, 18:00 (in 2 hours)", "Live", "Red won". */
+function matchLine(m: Match, s: MatchState): string {
   if (s.status === "done") return s.winner ? t("{side} won", { side: sideName(m, s.winner) }) : t("Over");
   if (s.status === "live") return t("Live");
-  return m.at ? `${matchWhen(m.at)} · ${relativeTime(m.at)}` : t("No time yet");
+  return m.at ? `${matchWhen(m.at)} (${relativeTime(m.at)})` : t("No time yet");
 }
 
 export class MatchView {
@@ -88,32 +88,32 @@ export class MatchView {
     ].filter(Boolean);
     const stream = onStream() === m.id;
     const fetched = m.fetched ? t("osu! asked {when}", { when: relativeTime(m.fetched) }) : "";
+    // a piece for each map it takes to win, the ones won filled
+    const pips = (side: Side) => `<span class="mh-pips">${Array.from({ length: s.firstTo }, (_, i) => `<i${i < s.points[side] ? ` class="on"` : ""}></i>`).join("")}</span>`;
     this.el.innerHTML = `
-      <header class="view-head match-head">
-        <div class="match-head-text">
+      <header class="match-head">
+        <div class="mh-top">
           <button class="pool-back" type="button">${icon("chevron-left")}<span>${esc(pool.name)}</span></button>
-          <div class="mh-score">
-            <span class="mh-side red${s.winner === "red" ? " won" : ""}">${name("red")}</span>
-            <span class="mh-points num"><b class="red">${s.points.red}</b><i>–</i><b class="blue">${s.points.blue}</b></span>
-            <span class="mh-side blue${s.winner === "blue" ? " won" : ""}">${name("blue")}</span>
-          </div>
-          <div class="view-sub mh-facts">${facts.map(esc).join(" · ")}</div>
-        </div>
-        <div class="pool-head-tools">
-          <button class="btn btn-sm mh-stream${stream ? " active" : ""}" type="button" aria-pressed="${stream}" data-tip="${t("Shows this match in the OBS overlay")}">${icon(stream ? "check" : "play")}<span>${stream ? t("On stream") : t("Put on stream")}</span></button>
+          <div class="view-tools">
+          <button class="btn mh-stream${stream ? " active" : ""}" type="button" aria-pressed="${stream}" data-tip="${t("Shows this match in the OBS overlay")}">${icon(stream ? "check" : "play")}<span>${stream ? t("On stream") : t("Put on stream")}</span></button>
           ${
             m.mpId
               ? `<button class="icon-btn mh-refresh" type="button" aria-label="${t("Ask osu! again")}" data-tip="${esc(fetched || t("Ask osu! again"))}">${icon("refresh")}</button>`
-              : `<button class="btn btn-sm mh-room" type="button">${icon("link")}<span>${t("Link the osu! room…")}</span></button>`
+              : `<button class="btn mh-room" type="button">${icon("link")}<span>${t("Link the osu! room…")}</span></button>`
           }
           <button class="icon-btn" type="button" data-act="match-menu" aria-label="${t("More")}" data-tip="${t("More")}">${icon("more-vert")}</button>
+          </div>
         </div>
+        <div class="mh-side red${s.winner === "blue" ? " lost" : ""}">${name("red")}${pips("red")}</div>
+        <div class="mh-points num"><b class="red${s.winner === "blue" ? " lost" : ""}">${s.points.red}</b><b class="blue${s.winner === "red" ? " lost" : ""}">${s.points.blue}</b></div>
+        <div class="mh-side blue${s.winner === "red" ? " lost" : ""}">${name("blue")}${pips("blue")}</div>
       </header>
-      ${matchProblem(m.id) ? `<div class="mh-problem">${icon("alert")}<span>${t("Couldn't ask osu!:")} ${esc(matchProblem(m.id))}</span></div>` : ""}
+      <div class="meta-line mh-facts num">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div>
+      ${matchProblem(m.id) ? `<div class="notice plate mh-problem">${icon("alert")}<span>${t("Couldn't ask osu!:")} ${esc(matchProblem(m.id))}</span></div>` : ""}
       ${s.live ? this.liveHtml(pool, s) : ""}
       <div class="match-board">${slotCodes(pool.categories).map((c) => this.tileHtml(m, pool, s, c)).join("")}</div>
       ${this.gamesHtml(m, pool, s)}
-      ${m.note ? `<div class="match-note">${esc(m.note)}</div>` : ""}`;
+      ${m.note ? `<div class="panel match-note">${esc(m.note)}</div>` : ""}`;
   }
 
   /** the game being played right now */
@@ -121,7 +121,7 @@ export class MatchView {
     const g = s.live!;
     const slot = slotOfBeatmap(pool, g.beatmapId);
     const c = slot ? slotChart(poolSlot(pool, slot)) : undefined;
-    return `<div class="match-live">
+    return `<div class="match-live plate">
       <span class="ml-tag">${t("Playing now")}</span>
       ${slot ? `<span class="slot-code" style="--k:${kindInfo(kindOfSlot(pool, slot)!.code).color}">${esc(slot)}</span>` : ""}
       <span class="ml-title">${esc(c ? `${c.artist} - ${c.title} [${c.version}]` : g.title || t("osu! beatmap {id}", { id: g.beatmapId }))}</span>
@@ -138,27 +138,32 @@ export class MatchView {
     const live = s.live && slotOfBeatmap(pool, s.live.beatmapId) === code;
     let state = "";
     let cls = "";
+    // whose pick a played map was: the list of games says it too
+    let tip = "";
     if (ban) {
       cls = " banned";
-      state = `<span class="mt-state" style="--s:${SIDE_COLOR[ban.side]}">${t("Banned by {side}", { side: esc(sideName(m, ban.side)) })}</span>`;
+      state = `<span class="mt-state" style="--mark:${SIDE_COLOR[ban.side]}"><b>${t("Banned by {side}", { side: esc(sideName(m, ban.side)) })}</b></span>`;
     } else if (played.length) {
       const g = played[played.length - 1];
       cls = ` played${g.winner ? ` won-${g.winner}` : ""}`;
       const by = g.tiebreaker ? t("Tiebreaker") : g.pickedBy ? t("{side}'s pick", { side: esc(sideName(m, g.pickedBy)) }) : "";
-      state = `<span class="mt-state" style="--s:${g.winner ? SIDE_COLOR[g.winner] : "var(--t3)"}">${[by, g.winner ? t("{side} won", { side: esc(sideName(m, g.winner)) }) : t("Draw")].filter(Boolean).join(" · ")}</span>`;
+      state = `<span class="mt-state" style="--mark:${g.winner ? SIDE_COLOR[g.winner] : "var(--t2)"}"><b>${g.winner ? t("{side} won", { side: esc(sideName(m, g.winner)) }) : t("Draw")}</b></span>`;
+      tip = by;
     } else if (live) {
       cls = " live";
-      state = `<span class="mt-state">${t("Playing now")}</span>`;
+      state = `<span class="mt-state" style="--mark:var(--accent-ink)"><b>${t("Playing now")}</b></span>`;
     } else if (pick) {
       cls = " picked";
-      state = `<span class="mt-state" style="--s:${SIDE_COLOR[pick.side]}">${t("{side}'s pick", { side: esc(sideName(m, pick.side)) })}</span>`;
+      state = `<span class="mt-state" style="--mark:${SIDE_COLOR[pick.side]}"><b>${t("{side}'s pick", { side: esc(sideName(m, pick.side)) })}</b></span>`;
     }
     const stars = c ? chartStars(c, k.mods) : null;
-    return `<button class="match-tile${cls}" type="button" data-slot="${esc(code)}">
-      <span class="mt-art${art ? "" : " img-missing"}">${art ? `<img src="${art}" alt="" loading="lazy" decoding="async">` : ""}</span>
-      <span class="mt-top"><span class="slot-code" style="--k:${kindInfo(k.code).color}">${esc(code)}</span>${stars !== null ? srChip(stars) : ""}</span>
-      <span class="mt-title">${c ? esc(c.title) : `<i>${t("empty")}</i>`}</span>
-      ${state}
+    return `<button class="card match-tile${cls}" type="button" data-slot="${esc(code)}"${tip ? ` data-tip="${tip}"` : ""}>
+      <span class="tl">
+        ${art ? `<img class="tl-art" src="${art}" alt="" loading="lazy" decoding="async">` : ""}
+        <span class="tl-corner"><span class="tl-mark" style="--bb:${kindInfo(k.code).color}"><b>${esc(code)}</b></span></span>
+        ${stars !== null ? `<span class="tl-sr">${srChip(stars)}</span>` : ""}
+        <span class="tl-text"><b>${c ? esc(c.title) : t("empty")}</b>${state}</span>
+      </span>
     </button>`;
   }
 
@@ -181,17 +186,17 @@ export class MatchView {
         const c = g.slot ? slotChart(poolSlot(pool, g.slot)) : undefined;
         const title = c ? `${c.title} [${c.version}]` : g.game.title || t("osu! beatmap {id}", { id: g.game.beatmapId });
         const by = g.tiebreaker ? t("Tiebreaker") : g.pickedBy ? t("{side}'s pick", { side: esc(sideName(m, g.pickedBy)) }) : "";
-        return `<div class="mg-row${g.winner ? ` won-${g.winner}` : ""}">
+        return `<div class="mg-row plate${g.winner ? ` won-${g.winner}` : ""}">
           <span class="mg-n num">${g.n}</span>
           ${g.slot && k ? `<span class="slot-code" style="--k:${kindInfo(k.code).color}">${esc(g.slot)}</span>` : `<span class="slot-code mg-off" data-tip="${t("Not in the pool")}">?</span>`}
-          <span class="mg-title"><span>${esc(title)}</span><small>${[by, g.game.mods.join("")].filter(Boolean).join(" · ")}</small></span>
+          <span class="mg-title"><span>${esc(title)}</span><small>${[by, g.game.mods.join("")].filter(Boolean).map((w) => `<span>${w}</span>`).join("")}</small></span>
           <span class="mg-score red num">${score(g, "red")}</span>
           <span class="mg-score blue num">${score(g, "blue")}</span>
         </div>`;
       })
       .join("");
-    return `<section class="match-games">
-      <div class="mg-head label-caps"><span>${t("Games")}</span>${warm ? `<small>${t("{n} warm-ups left out", { n: warm })}</small>` : ""}<span class="mg-side red">${esc(sideName(m, "red"))}</span><span class="mg-side blue">${esc(sideName(m, "blue"))}</span></div>
+    return `<section class="section match-games">
+      <div class="mg-head"><h2 class="section-title">${t("Games")}${warm ? `<span class="section-count">${t("{n} warm-ups left out", { n: warm })}</span>` : ""}</h2><b class="mg-side red">${esc(sideName(m, "red"))}</b><b class="mg-side blue">${esc(sideName(m, "blue"))}</b></div>
       ${rows}
     </section>`;
   }
@@ -280,6 +285,7 @@ export class MatchView {
   }
 
   private bind(): void {
+    this.el.addEventListener("load", (e) => (e.target as Element).classList?.add("loaded"), true);
     this.el.addEventListener("click", (e) => {
       const el = e.target as Element;
       const m = this.match();

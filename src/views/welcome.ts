@@ -1,4 +1,5 @@
 /* welcome.ts — first run: find osu!lazer, import the library. */
+import { noteSound } from "../ui/click-sounds";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
 import { esc, num, pct, relativeTime } from "../lib/format";
@@ -109,6 +110,7 @@ export class WelcomeView {
       const res = await runScan();
       if (res.ok) {
         const c = store.status?.counts;
+        noteSound("bss-complete");
         if (c) toast(t("Imported {sets} and {maps}", { sets: tn(c.sets, "{n} set", "{n} sets"), maps: tn(c.maps, "{n} difficulty", "{n} difficulties") }), { kind: "success" });
         goSection({ name: "home" });
       } else {

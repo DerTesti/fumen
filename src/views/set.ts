@@ -1,16 +1,19 @@
-/* set.ts — a beatmap set: artwork hero, difficulties (each opens its chart), details. */
+/* set.ts — a beatmap set: what it is beside its cover, with the difficulties along the bottom edge as on
+ * its tile (here a click opens one), then the difficulties themselves (each opens its chart) and the
+ * details. */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { osuGameUrl, osuSetUrl, thumbUrl } from "../lib/api";
 import {
   bpm, date, displayArtist, displayTitle, duration, esc, fixed, holdRatio, keysOrMode, mapPatternText, modeLabel, nps, num,
-  pct, rankInfo, relativeTime, srChip, statusLabel,
+  pct, rankInfo, relativeTime, srColor, srInk, stars, statusLabel, statusTag,
 } from "../lib/format";
 import { shortDan } from "../lib/dan";
 import { back, canGoBack, goSection } from "../lib/router";
 import { events, store } from "../lib/store";
 import type { MapRow, SetRow } from "../lib/types";
 import { claimContentArt, player } from "../player";
-import { icon } from "../ui/icons";
+import { icon, type IconName } from "../ui/icons";
+import { spreadNav } from "../ui/set-tile";
 import { setMenu } from "./actions";
 import { ChartPanel } from "./chart";
 import { t, tn } from "../lib/i18n";
@@ -77,23 +80,23 @@ export class SetView {
     if (set.from === "stable") meta.push(`<span>${t("in osu!stable")}</span>`);
 
     this.el.innerHTML = `
-      <div class="set-hero">
-        <div class="set-hero-art${set.bg ? "" : " img-missing"}">${set.bg ? `<img src="${thumbUrl(set.bg, 1280)}" alt="" decoding="async" />` : ""}</div>
-        <div class="set-hero-scrim"></div>
-        <button class="icon-btn set-back on-image" type="button" data-tip="${t("Back")}" aria-label="${t("Back")}">${icon("arrow-left")}</button>
-        <div class="set-hero-text">
-          <div class="label-caps set-kicker">${esc(statusLabel(set.status))} · ${modes.map((m) => esc(modeLabel(m))).join(", ")}</div>
-          <h1 class="set-title">${esc(title)}</h1>
-          ${altTitle && altTitle !== title ? `<div class="set-alt">${esc(altTitle)}</div>` : ""}
-          <div class="set-artist">${esc(artist)}</div>
-          <div class="meta-line set-meta">${meta.join("")}</div>
-          <div class="set-actions">
+      <div class="hero">
+        <div class="hero-art">${set.bg ? `<img class="parallax" src="${thumbUrl(set.bg, 1280)}" alt="" decoding="async" />` : ""}</div>
+        <button class="btn btn-sm set-back" type="button">${icon("arrow-left")}<span>${t("Back")}</span></button>
+        <div class="hero-text">
+          <div class="hero-kicker">${statusTag(set.status)}${modes.map((m) => `<span>${m >= 0 && m <= 3 ? icon(`mode-${m}` as IconName) : ""}${esc(modeLabel(m))}</span>`).join("")}</div>
+          <h1 class="hero-title">${esc(title)}</h1>
+          ${altTitle && altTitle !== title ? `<div class="hero-alt">${esc(altTitle)}</div>` : ""}
+          <div class="hero-artist">${esc(artist)}</div>
+          <div class="meta-line hero-meta">${meta.join("")}</div>
+          <div class="hero-actions">
             <button class="btn btn-primary btn-lg set-play" type="button">${icon("play", "ic-play")}${icon("pause", "ic-pause")}<span>${t("Play")}</span></button>
-            ${set.onlineId ? `<button class="btn btn-lg set-osu" type="button" data-tip="${t("Opens the map in osu!lazer, where Go to beatmap picks it in song select.")}">${icon("play")}<span>${t("Open in osu!")}</span></button>` : ""}
-            ${set.onlineId ? `<button class="btn btn-lg set-web" type="button">${icon("external")}<span>${t("osu! website")}</span></button>` : ""}
+            ${set.onlineId ? `<button class="btn btn-lg set-osu" type="button" data-tip="${t("Opens the map in osu!lazer, where Go to beatmap picks it in song select.")}"><span>${t("Open in osu!")}</span></button>` : ""}
+            ${set.onlineId ? `<button class="btn btn-lg btn-ghost set-web" type="button">${icon("external")}<span>${t("osu! website")}</span></button>` : ""}
             <button class="icon-btn set-more" type="button" data-tip="${t("More")}" aria-label="${t("More actions")}">${icon("more")}</button>
           </div>
         </div>
+        ${spreadNav(set)}
       </div>
       <div class="set-body">
         <section class="section">
@@ -105,6 +108,7 @@ export class SetView {
         </section>
       </div>`;
 
+    // for the colour, when it comes from the artwork (the page shows its own cover)
     claimContentArt(set.bg ? thumbUrl(set.bg, 640) : null);
     this.syncPlay();
 
@@ -140,6 +144,7 @@ export class SetView {
     }
     this.closeChart(animate);
     this.openId = id;
+    this.el.querySelectorAll<HTMLElement>("[data-to]").forEach((b) => b.classList.toggle("on", +b.dataset.to! === mi));
     this.el.querySelectorAll<HTMLElement>(".diff").forEach((d) => {
       const on = +d.dataset.map! === mi;
       d.classList.toggle("open", on);
@@ -198,7 +203,6 @@ export class SetView {
     const m = store.snap!.maps[mi];
     const best = m.best ? rankInfo(m.best.rank) : null;
     const facts = [
-      m.mode === 3 ? t("{n} keys", { n: Math.round(m.cs) }) : keysOrMode(m),
       `OD ${fmt1(m.od)}`,
       `HP ${fmt1(m.hp)}`,
       ...(m.mode === 0 || m.mode === 2 ? [`CS ${fmt1(m.cs)}`, `AR ${fmt1(m.ar)}`] : []),
@@ -209,8 +213,8 @@ export class SetView {
       ? `<span class="diff-dan" data-tip="${esc(m.dan.includes("||") ? t("Estimated dan: {dan}", { dan: m.dan.replace(" || ", ", ") }) : t("Estimated dan"))}">${esc(shortDan(m.dan, holdRatio(m)))}</span>`
       : "";
     return `
-      <div class="diff${m.hidden ? " is-hidden" : ""}" data-map="${mi}" data-id="${esc(m.id)}" role="button" tabindex="0" aria-expanded="false">
-        ${srChip(m.sr, "lg", icon("star-fill"))}
+      <div class="diff${m.hidden ? " is-hidden" : ""}${m.sr >= 7.7 ? " deep" : ""}" data-map="${mi}" data-id="${esc(m.id)}" role="button" tabindex="0" aria-expanded="false" style="--c:${srColor(m.sr)};--on:${srInk(m.sr)}">
+        <span class="diff-sr num">${m.mode === 3 ? `<i>${esc(keysOrMode(m))}</i>` : m.mode >= 0 ? icon(`mode-${m.mode}` as IconName) : ""}<b>${stars(m.sr)}</b></span>
         <div class="diff-main">
           <div class="diff-name">${esc(m.version)}${m.hidden ? `<span class="diff-flag">${t("hidden in osu!")}</span>` : ""}</div>
           <div class="diff-facts">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}${dan}${patterns ? `<span class="diff-pat">${esc(patterns)}</span>` : ""}</div>
@@ -237,7 +241,7 @@ export class SetView {
     if (set.ranked) rows.push([[1, 2].includes(set.status) ? t("Ranked") : statusLabel(set.status), date(set.ranked)]);
     if (set.added) rows.push([t("Added"), date(set.added)]);
     const last = lastPlayed ? t("last {when}", { when: relativeTime(lastPlayed) }) : "";
-    rows.push([t("Your plays"), plays ? `${num(plays)}${last ? ` · ${last}` : ""}` : last || t("none yet")]);
+    rows.push([t("Your plays"), plays ? `${num(plays)}${last ? `, ${last}` : ""}` : last || t("none yet")]);
     const tags = (set.tags ?? "").split(/\s+/).filter(Boolean);
     return `
       <div class="details-grid">
@@ -260,6 +264,12 @@ export class SetView {
   private bind(): void {
     this.el.addEventListener("click", (e) => {
       const t = e.target as Element;
+      const to = t.closest<HTMLElement>("[data-to]");
+      if (to) {
+        this.openChart(+to.dataset.to!);
+        this.el.querySelector(`.diff[data-map="${to.dataset.to}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+        return;
+      }
       if (t.closest(".set-back")) return canGoBack() ? back() : goSection({ name: "library" });
       if (t.closest(".set-back-lib")) return goSection({ name: "library" });
       if (t.closest(".set-play")) {

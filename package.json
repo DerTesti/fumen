@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "vite",
     "dev:browser": "vite --config tools/browser-preview/vite.config.ts",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/classic.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "preview": "vite preview",
     "tauri": "tauri",

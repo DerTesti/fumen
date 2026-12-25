@@ -8,6 +8,7 @@
  *  - Segments:   attachSegIndicator() slides a surface under the active option.
  *  - Dialogs:    uiConfirm / uiPrompt / toast instead of confirm() / prompt() / alert().
  */
+import { clickSound } from "./click-sounds";
 import { t } from "../lib/i18n";
 import { icon, type IconName } from "./icons";
 
@@ -292,6 +293,7 @@ export function openMenu(
       anchor.setAttribute("aria-expanded", "false");
     }
     opts.onClose?.();
+    if (!instant) clickSound(picks ? "dropdown-close" : "menu-close");
     if (instant || reduceMotion()) {
       el.remove();
       return;
@@ -300,6 +302,8 @@ export function openMenu(
     setTimeout(() => el.remove(), 150);
   }
   openMenuState = { el, anchor: anchor instanceof Element ? anchor : null, close };
+  const picks = anchor instanceof Element && anchor.matches(".cs");
+  clickSound(picks ? "dropdown-open" : "menu-open");
   search?.focus({ preventScroll: true });
   return close;
 }
@@ -420,10 +424,9 @@ export function attachSegIndicator(container: HTMLElement, activeSel = ".active"
       ind.style.opacity = "0";
       return;
     }
-    const cr = container.getBoundingClientRect();
-    const ar = a.getBoundingClientRect();
-    ind.style.setProperty("--seg-x", `${ar.left - cr.left + container.scrollLeft}px`);
-    ind.style.setProperty("--seg-w", `${ar.width}px`);
+    // the layout's numbers: a dialog that's still growing in would give scaled ones
+    ind.style.setProperty("--seg-x", `${a.offsetLeft}px`);
+    ind.style.setProperty("--seg-w", `${a.offsetWidth}px`);
     ind.style.opacity = "1";
     if (first) {
       first = false;

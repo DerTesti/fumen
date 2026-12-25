@@ -31,9 +31,19 @@ The short version is in the [README](../README.md).
 - Plays the songs straight from lazer's files, from the beginning
 - Accent colour and ambient background taken from the artwork (Kodama design language)
 - In English and German (the system's language until one is picked in Settings › Appearance)
+- New to Fumen, each page explains itself the first time you open it: one thing on it after another is lit
+  up, with a sentence or two beside it. Skip one or all of them; Settings › About starts them for anyone
 - Re-imports automatically when lazer's library changes
 - Home page: recently played and added, most played, sets you haven't played in a while, quick picks
 - Player with a queue from the list you played from, shuffle / repeat and media keys
+- Two designs: the one since 1.6 and the one before it (Settings, Appearance, Design). The first start after
+  the update opens in the old one and the new one takes its place; one window then says what's new and asks
+  which of them you want
+- Feedback: a button at the top (in the classic design beside the settings) opens a window for what's broken or
+  missing. A screenshot of the page, your own pictures and a name are optional; what's sent along is listed there.
+  It reaches Fumen's maker as a Discord message
+- SFX: osu!lazer's own sounds on clicks, typing, menus, dialogs and what the mouse moves onto, with a
+  volume in Settings, Listening. The first start asks before the first one plays
 
 **Charts (v0.2)**
 - Every difficulty's `.osu` is analysed once in the background (all ~22k in a few seconds)
@@ -73,7 +83,8 @@ The short version is in the [README](../README.md).
   classic skin), with the drum's sounds as lazer plays them (taiko- samples, argon's own drums).
   osu! in all of them too (circles, sliders snaking in and out, spinners, follow points, the cursor
   and its trail; slider slides and spinner spins as looping sounds), and osu!catch (fruits,
-  droplets and bananas, the catcher with its plate, dash and hyperdash trails, hit explosions)
+  droplets and bananas, the catcher with its plate, dash and hyperdash trails, hit explosions).
+  osu!stable's skins are in the list too, read straight from its Skins folder
 - Replays in the playfield (osu!mania): "Played by" picks one of lazer's scores on the difficulty
   that has a replay instead of autoplay. Judged the way lazer judges it now (hit windows, holds,
   Hold Off), with every judgement on the playfield, the accuracy and counts so far, an error bar
@@ -115,9 +126,9 @@ The short version is in the [README](../README.md).
 - Log in with osu! (Settings): your profile, rank and pp
 - History: your plays from osu!lazer's local scores and, logged in, from osu! (other computers,
   stable, pp, top plays, play counts): osu!'s numbers per ruleset (pp, rank over 90 days, accuracy,
-  time played), a year of activity, recent plays by day, top plays, most played; difficulties you
-  played but don't have get an "Add" button. On a set page, each difficulty shows your plays on
-  it with an accuracy-over-time line
+  time played), a year of activity, recent plays by day (without the fails if you like), top plays,
+  most played; difficulties you played but don't have get an "Add" button. On a set page, each
+  difficulty shows your plays on it with an accuracy-over-time line
 - Skills (osu!mania): your skill per pattern (stream, jumpstream, handstream, chordjack, jacks,
   long notes) per key mode, as a radar against 90 days ago. A play counts as the chart's star
   rating at the rate played, at 96% accuracy along osu!'s osu!mania pp curve; a pattern's skill is

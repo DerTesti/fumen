@@ -63,6 +63,17 @@ export class VirtualList {
     this.update();
   }
 
+  /** The first row that shows at least half of itself. */
+  topRow(): number {
+    const { scroller, body, count } = this.o;
+    const n = count();
+    if (!n) return 0;
+    this.measure(n);
+    const y = scroller.scrollTop - body.offsetTop;
+    const i = Math.max(0, Math.min(n - 1, this.indexAt(Math.max(0, y), n)));
+    return i < n - 1 && y > this.top(i) + this.height(i) / 2 ? i + 1 : i;
+  }
+
   private release(el: HTMLElement): void {
     el.remove();
     if (this.pool.length < 40) this.pool.push(el);
@@ -155,7 +166,8 @@ export class VirtualList {
 
   /**
    * Scrolls rows `first`..`last` into view with the least movement, never past `first`.
-   * `inset` is covered space at the top of the scroller (sticky headers).
+   * `inset` is covered space at the top of the scroller (sticky headers); what covers its bottom (the
+   * song's bars) is its scroll-padding.
    */
   reveal(first: number, last: number, align: "start" | "nearest" = "nearest", opts: { inset?: number; smooth?: boolean } = {}): void {
     const { scroller, body } = this.o;
@@ -165,7 +177,10 @@ export class VirtualList {
     const bottom = body.offsetTop + this.top(last) + this.height(last);
     let y = scroller.scrollTop;
     if (align === "start" || top < y) y = top;
-    else if (bottom > y + scroller.clientHeight) y = Math.min(top, bottom - scroller.clientHeight);
+    else {
+      const free = scroller.clientHeight - (parseFloat(getComputedStyle(scroller).scrollPaddingBottom) || 0);
+      if (bottom > y + free) y = Math.min(top, bottom - free);
+    }
     if (y !== scroller.scrollTop) scroller.scrollTo({ top: y, behavior: opts.smooth ? "smooth" : "auto" });
   }
 

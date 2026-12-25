@@ -105,7 +105,7 @@ export function size(ref: TexRef | null | undefined): [number, number] | null {
 
 /** lazer's numbers on circles and spinners (the app's sans in place of Venera / Torus). */
 export function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, weight: number, fill: string): void {
-  ctx.font = `${weight} ${px}px "Instrument Sans", system-ui, sans-serif`;
+  ctx.font = `${weight} ${px}px "Nunito", system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillStyle = fill;

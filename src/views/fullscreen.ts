@@ -15,6 +15,7 @@
  * Esc leaves; Space plays/pauses; ←/→ seek 5 s; F3/F4 lower/raise the scroll speed as in lazer.
  * Nothing animates while the song is paused.
  */
+import { clickSound, sliderSound } from "../ui/click-sounds";
 import { setRenderScale } from "../ui/render-scale";
 import { setStills } from "../ui/still";
 import { SongClock } from "../lib/song-clock";
@@ -22,13 +23,13 @@ import { thumbUrl } from "../lib/api";
 import { bpmAt, loadChart, lowerBound, PATTERNS, SCROLL_SPEED_MAX, SCROLL_SPEED_MIN, scrollSpeed, scrollTime, scrollUp } from "../lib/charts";
 import { startAnalyser } from "../lib/eq";
 import { hitsounds } from "../lib/hitsounds";
-import { bpm, displayArtist, displayTitle, duration, esc, fixed, keysOrMode, MODE_LABEL, num, srChip, stars } from "../lib/format";
+import { bpm, displayArtist, displayTitle, duration, esc, fixed, keysOrMode, MODE_LABEL, num, spans, srChip, stars } from "../lib/format";
 import { currentSkin, loadSkin, loadSkinList, loadSkinSounds } from "../lib/skin/skins";
 import { activeMods, adjustDifficulty, chartMods, chartModsKey, MOD_NAMES, modEffect, modsFor, starsKnown, toggleMod, type Mod } from "../lib/mods";
 import { setPrefs, store } from "../lib/store";
-import type { ChartData, ReplayEntry, SkinList, VisStyle } from "../lib/types";
+import type { ChartData, ReplayEntry, SkinEntry, SkinList, VisStyle } from "../lib/types";
 import type { Section } from "../lib/practice";
-import { bindVolume, dragSlider, player, volumeHtml } from "../player";
+import { bindVolume, dragSlider, player, showWaveOn, volumeHtml } from "../player";
 import { follow } from "../lib/tosu-follow";
 import { attachSegIndicator, createSelect, openMenu, reduceMotion, toast, type MenuEntry, type SelectHandle } from "../ui/controls";
 import { systemLines } from "../lib/report";
@@ -192,7 +193,7 @@ class Fullscreen {
       <header class="fs-top" data-tauri-drag-region>
         <div class="fs-left" data-tauri-drag-region>
           <button class="fs-exit" type="button" aria-label="${t("Back")}">${icon("arrow-left")}<span>${t("Back")}</span></button>
-          <div class="fs-now" data-tauri-drag-region><div class="fs-now-title" data-tauri-drag-region></div><div class="fs-now-sub" data-tauri-drag-region></div></div>
+          <div class="fs-now" data-tauri-drag-region><div class="fs-now-title" data-tauri-drag-region></div><div class="fs-now-sub facts" data-tauri-drag-region></div></div>
         </div>
         <div class="seg-pill fs-modes" role="tablist" aria-label="${t("View")}">
           <button type="button" role="tab" data-mode="visual">${t("Visualizer")}</button>
@@ -240,12 +241,12 @@ class Fullscreen {
                 <b class="num fs-speed-val"></b>
                 <button class="icon-btn sm" type="button" data-speed="1" data-tip="${t("Faster (F4)")}" aria-label="${t("Faster scroll")}">${icon("plus")}</button>
               </div>
-              <span class="fs-speed-sub num"></span>
+              <span class="fs-speed-sub facts num"></span>
             </div>
             <div class="fs-setting">
               <span class="fs-k">Skin</span>
               <button class="fs-skin" type="button" aria-label="Skin"><span class="fs-skin-name"></span>${icon("chevron-down")}</button>
-              <span class="fs-skin-sub"></span>
+              <span class="fs-skin-sub facts"></span>
             </div>
             <div class="fs-setting">
               <span class="fs-k">${t("Hitsounds")}</span>
@@ -270,6 +271,7 @@ class Fullscreen {
       <footer class="fs-bar">
         <div class="pb-seek fs-seek" role="slider" aria-label="${t("Seek")}" tabindex="0">
           <div class="pb-seek-track"><div class="pb-seek-fill"></div></div>
+          <div class="pb-kiai"></div>
           <div class="pb-seek-head"></div>
           <div class="pb-seek-tip num"></div>
         </div>
@@ -323,7 +325,11 @@ class Fullscreen {
     if (remember && store.prefs.fullscreenMode !== mode) setPrefs({ fullscreenMode: mode });
     this.graphDrawn = "";
     this.live.clear();
-    if (mode === "field") this.loadField();
+    if (mode === "field") {
+      // read again: a skin may have been added to stable's folder
+      void loadSkinList(true).catch(() => {});
+      this.loadField();
+    }
     this.syncSounds();
     this.wake();
     this.kick();
@@ -365,7 +371,7 @@ class Fullscreen {
     const title = displayTitle(set, unicode);
     const artist = displayArtist(set, unicode);
     el.querySelector(".fs-now-title")!.textContent = title;
-    el.querySelector(".fs-now-sub")!.textContent = `${artist}${map ? ` · ${map.version}` : ""}`;
+    el.querySelector(".fs-now-sub")!.innerHTML = spans([esc(artist), map ? esc(map.version) : ""]);
     this.vis.setTrack({ bg: np.bg ?? null, mapId: map?.id ?? null, title, artist, version: map ? `${map.version} · mapped by ${set.creator}` : `mapped by ${set.creator}` });
     for (const [sel, size] of [[".fs-bg img", 360]] as const) {
       const img = el.querySelector<HTMLImageElement>(sel)!;
@@ -429,7 +435,7 @@ class Fullscreen {
     if (box.dataset.list !== key) {
       box.dataset.list = key;
       box.innerHTML = list
-        .map((m) => `<button class="chip-toggle fs-mod" type="button" data-mod="${m}" aria-pressed="false" aria-label="${esc(MOD_NAMES[m])}" data-tip="${esc(MOD_NAMES[m])} · ${esc(modEffect(m, mode))}">${m}</button>`)
+        .map((m) => `<button class="chip-toggle fs-mod" type="button" data-mod="${m}" aria-pressed="false" aria-label="${esc(MOD_NAMES[m])}" data-tip="${esc(MOD_NAMES[m])}: ${esc(modEffect(m, mode))}">${m}</button>`)
         .join("");
     }
     box.querySelectorAll<HTMLElement>("[data-mod]").forEach((b) => {
@@ -439,7 +445,7 @@ class Fullscreen {
     });
     const sub = el.querySelector(".fs-mods-sub")!;
     sub.innerHTML = on.length
-      ? `<button class="fs-speed-reset fs-mods-reset" type="button">${t("no mods")}</button>${starsKnown(on, mode) ? "" : ` · ${t("no star rating with them")}`}`
+      ? `<button class="fs-speed-reset fs-mods-reset" type="button">${t("no mods")}</button>${starsKnown(on, mode) ? "" : `<span class="fs-mods-note">${t("no star rating with them")}</span>`}`
       : "";
   }
 
@@ -562,8 +568,8 @@ class Fullscreen {
     el.querySelector(".fs-skin-name")!.textContent = skin.name;
     const sub = el.querySelector(".fs-skin-sub")!;
     const own = this.ownSkin() && mode !== undefined ? t("only for {ruleset}", { ruleset: MODE_LABEL[mode as 0] }) : "";
-    if (!lazer || skin.id === lazer.id) sub.textContent = own || (lazer ? t("from lazer") : "");
-    else sub.innerHTML = `${own ? `${esc(own)} · ` : ""}<button class="fs-speed-reset fs-skin-reset" type="button">${t("back to lazer's {name}", { name: esc(lazer.name) })}</button>`;
+    if (!lazer || skin.id === lazer.id) sub.textContent = own || (lazer ? t("from lazer") : skin.stable ? t("from osu!stable") : "");
+    else sub.innerHTML = spans([own ? esc(own) : "", `<button class="fs-speed-reset fs-skin-reset" type="button">${t("back to lazer's {name}", { name: esc(lazer.name) })}</button>`]);
   }
 
   /** Picks the playfield's skin: for this ruleset when it has its own, else for every ruleset
@@ -645,7 +651,9 @@ class Fullscreen {
   }
 
   private setHitsoundVolume(v: number): void {
-    setPrefs({ hitsoundVolume: Math.round(Math.max(0, Math.min(1, v)) * 100) / 100 });
+    const now = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+    if (now !== store.prefs.hitsoundVolume) sliderSound(now);
+    setPrefs({ hitsoundVolume: now });
     this.renderHitsounds();
   }
 
@@ -658,16 +666,21 @@ class Fullscreen {
     const mode = this.skinMode();
     const cur = currentSkin(list, mode).id;
     // like lazer's list: its own skins first, then yours
-    const ordered = [...list.skins.filter((s) => s.protected), ...list.skins.filter((s) => !s.protected)];
-    const entries: MenuEntry[] = [{ group: t("osu!lazer skins") }];
-    for (const s of ordered) {
-      entries.push({
-        label: s.name,
-        hint: s.id === list.selected ? t("in lazer") : undefined,
-        checked: s.id === cur,
-        action: () => void this.setSkin(s.id),
-      });
-    }
+    const lazer = [...list.skins.filter((s) => s.protected), ...list.skins.filter((s) => !s.protected && !s.stable)];
+    const entries: MenuEntry[] = [];
+    const add = (group: string, skins: SkinEntry[]) => {
+      if (skins.length) entries.push({ group });
+      for (const s of skins) {
+        entries.push({
+          label: s.name,
+          hint: s.id === list.selected ? t("in lazer") : s.id === list.stableSelected ? t("in stable") : undefined,
+          checked: s.id === cur,
+          action: () => void this.setSkin(s.id),
+        });
+      }
+    };
+    add(t("osu!lazer skins"), lazer);
+    add(t("osu!stable skins"), list.skins.filter((s) => s.stable));
     if (mode !== undefined) {
       entries.push("sep", {
         label: t("Only for {ruleset}", { ruleset: MODE_LABEL[mode as 0] }),
@@ -682,7 +695,7 @@ class Fullscreen {
         },
       });
     }
-    openMenu(anchor, entries, { minWidth: 320, search: t("Search skins") });
+    openMenu(anchor, entries, { minWidth: 320, className: "skin-menu", search: t("Search skins") });
   }
 
   /** Message in place of the playfield: a ruleset it doesn't show (with a way to pick a difficulty it does), loading, errors. */
@@ -736,7 +749,7 @@ class Fullscreen {
     const parts = [keysOrMode(m), ...(m.mode === 0 || m.mode === 2 ? [`CS ${r1(d.cs)}`, `AR ${r1(d.ar)}`] : []), `OD ${r1(d.od)}`, `HP ${r1(d.hp)}`];
     el.querySelector(".fs-diff")!.innerHTML = `
       ${sr !== undefined ? srChip(sr, "lg", icon("star-fill")) : ""}
-      <span class="fs-diff-name"><b>${esc(m.version)}</b><span>${esc(parts.join(" · "))}</span></span>
+      <span class="fs-diff-name"><b>${esc(m.version)}</b><span class="facts num">${spans(parts.map(esc))}</span></span>
       ${this.playableMaps().length > 1 ? icon("chevron-down") : ""}`;
   }
 
@@ -754,8 +767,8 @@ class Fullscreen {
     el.querySelector<HTMLButtonElement>("[data-speed='1']")!.disabled = s.speed >= SCROLL_SPEED_MAX;
     const ms = `${num(Math.round(scrollTime(s.speed)))} ms`;
     el.querySelector(".fs-speed-sub")!.innerHTML = s.fromLazer
-      ? `${ms} · ${t("from lazer")}${scrollUp() ? ` · ${t("scrolling up")}` : ""}`
-      : `${ms} · <button class="fs-speed-reset" type="button">${t("back to lazer's {name}", { name: fmtSpeed(s.lazer) })}</button>`;
+      ? spans([ms, t("from lazer"), scrollUp() ? t("scrolling up") : ""])
+      : spans([ms, `<button class="fs-speed-reset" type="button">${t("back to lazer's {name}", { name: fmtSpeed(s.lazer) })}</button>`]);
   }
 
   private changeSpeed(step: number): void {
@@ -922,6 +935,7 @@ class Fullscreen {
     const el = this.el!;
     const panel = el.querySelector<HTMLElement>(".fs-vis-panel")!;
     const show = open ?? panel.hidden;
+    if (show === panel.hidden) clickSound(show ? "overlay-pop-in" : "overlay-pop-out");
     panel.hidden = !show;
     el.querySelector(".fs-tune")!.setAttribute("aria-expanded", String(show));
     if (show) this.renderPanel();
@@ -1068,6 +1082,7 @@ class Fullscreen {
     // seeking: the bar, and the density graph
     const seek = el.querySelector<HTMLElement>(".fs-seek")!;
     const tip = el.querySelector<HTMLElement>(".fs-seek .pb-seek-tip")!;
+    this.offs.push(showWaveOn(seek));
     const timeAt = (f: number) => duration((f * (Number.isFinite(player.audio.duration) ? player.audio.duration : 0) * 1000) / player.rate);
     dragSlider(seek, (f, done) => {
       seek.style.setProperty("--p", `${f * 100}%`);
@@ -1159,7 +1174,7 @@ class Fullscreen {
     const entries: MenuEntry[] = [{ group: t("Difficulties") }];
     for (const mi of this.playableMaps()) {
       const m = snap.maps[mi];
-      entries.push({ label: `${m.version} · ${t("{sr} stars", { sr: stars(m.sr) })} · ${keysOrMode(m)}`, checked: mi === now, radio: "diff", action: () => player.selectMap(mi) });
+      entries.push({ label: m.version, hint: `${stars(m.sr)}★ ${keysOrMode(m)}`, checked: mi === now, radio: "diff", action: () => player.selectMap(mi) });
     }
     openMenu(anchor, entries, { minWidth: 300 });
   }

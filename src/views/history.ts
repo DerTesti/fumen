@@ -6,7 +6,7 @@
  */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, asApiError, osuCoverUrl, osuMapUrl, osuScoreUrl, thumbUrl } from "../lib/api";
-import { date, displayArtist, displayTitle, esc, fixed, MODE_LABEL, MODE_SHORT, num, pct, rankInfo, relativeTime, srChip } from "../lib/format";
+import { date, displayArtist, displayTitle, esc, fixed, MODE_LABEL, MODE_SHORT, num, pct, rankInfo, relativeTime, spans, srChip } from "../lib/format";
 import { bestAcc, goalTarget, goalTitle, goalValue, progress, skillName, type Goal } from "../lib/goals";
 import { goalEvents, goalsNow, loadGoals } from "../lib/goals-store";
 import {
@@ -25,6 +25,8 @@ import { events, setPrefs, store } from "../lib/store";
 import type { History, MapRow, OsuAccount, OsuModeStats, Play } from "../lib/types";
 import { attachSegIndicator, openMenu, toast, type MenuEntry } from "../ui/controls";
 import { icon } from "../ui/icons";
+import { arrive, arriveRest } from "../ui/motion";
+import { partsEdge, playParts, type Part } from "../ui/result";
 import { openSet } from "./actions";
 import { openImport } from "./import";
 import { loginWithOsu } from "./settings";
@@ -91,17 +93,18 @@ export class HistoryView {
     this.el.className = "view hist-view";
     this.el.innerHTML = `
       <header class="view-head hist-head">
-        <div class="hist-head-text">
+        <div>
           <h1 class="view-title">${t("History")}</h1>
           <div class="view-sub hist-sub meta-line num"></div>
+          <div class="figures hist-figures"></div>
         </div>
-        <div class="hist-sync"></div>
+        <div class="hist-side">
+          <div class="hist-sync"></div>
+          <div class="seg-pill hist-modes" role="tablist" aria-label="${t("Ruleset")}">
+            ${MODES.map((m) => `<button type="button" data-mode="${m.mode}">${m.label}</button>`).join("")}
+          </div>
+        </div>
       </header>
-      <div class="hist-toolbar">
-        <div class="seg-pill hist-modes" role="tablist" aria-label="${t("Ruleset")}">
-          ${MODES.map((m) => `<button type="button" data-mode="${m.mode}">${m.label}</button>`).join("")}
-        </div>
-      </div>
       <div class="hist-body"></div>`;
     attachSegIndicator(this.el.querySelector(".hist-modes")!);
     this.bind();
@@ -111,6 +114,7 @@ export class HistoryView {
       historyEvents.on("sync", () => this.renderSync()),
       events.on("prefs", (p) => {
         if ("unicode" in p || "mode" in p) this.render();
+        if ("mode" in p) arriveRest(this.el);
       }),
       // a try with a pulse came in: the pulse tab counts it
       follow.bus.on("attempt", (a) => {
@@ -163,6 +167,8 @@ export class HistoryView {
     this.el.querySelectorAll<HTMLElement>(".hist-modes button").forEach((b) => b.classList.toggle("active", +b.dataset.mode! === mode));
     const body = this.el.querySelector<HTMLElement>(".hist-body")!;
     const sub = this.el.querySelector<HTMLElement>(".hist-sub")!;
+    const figures = this.el.querySelector<HTMLElement>(".hist-figures")!;
+    figures.hidden = !h?.plays.length;
     if (!h) {
       sub.textContent = "";
       body.innerHTML = this.failed
@@ -172,7 +178,9 @@ export class HistoryView {
     }
     const plays = this.plays(h);
     const first = plays.length ? plays[plays.length - 1].date : 0;
-    sub.innerHTML = [h.player?.name ? esc(h.player.name) : "", tn(plays.length, "{n} play", "{n} plays"), first ? t("since {date}", { date: monthYear(first) }) : ""]
+    // the totals below say the plays themselves; osu!'s numbers don't
+    const own = mode >= 0 && !!h.stats[RULESET_NAMES[mode]]?.playCount;
+    sub.innerHTML = [h.player?.name ? esc(h.player.name) : "", own ? tn(plays.length, "{n} play", "{n} plays") : "", own && first ? t("since {date}", { date: monthYear(first) }) : ""]
       .filter(Boolean)
       .map((w) => `<span>${w}</span>`)
       .join("");
@@ -184,16 +192,20 @@ export class HistoryView {
         </div>`;
       return;
     }
+    figures.innerHTML = this.tiles(h, plays);
     body.innerHTML = `
-      <div class="hist-tiles">${this.tiles(h, plays)}</div>
+      <div class="hist-grades">${partsEdge(gradeParts(this.listed(plays)))}</div>
       ${activity(plays, this.weeks)}
-      <section class="section hist-lists">
-        <div class="seg-tabs hist-tabs" role="tablist" aria-label="${t("Plays")}">
-          <button type="button" data-tab="recent">${t("Recent")}</button>
-          <button type="button" data-tab="week">${t("Your week")}</button>
-          <button type="button" data-tab="top">${t("Top plays")}</button>
-          <button type="button" data-tab="most">${t("Most played")}</button>
-          <button type="button" data-tab="heart">${t("Heart rate")}</button>
+      <section class="section">
+        <div class="hist-bar">
+          <div class="seg-tabs hist-tabs" role="tablist" aria-label="${t("Plays")}">
+            <button type="button" data-tab="recent">${t("Recent")}</button>
+            <button type="button" data-tab="week">${t("Your week")}</button>
+            <button type="button" data-tab="top">${t("Top plays")}</button>
+            <button type="button" data-tab="most">${t("Most played")}</button>
+            <button type="button" data-tab="heart">${t("Heart rate")}</button>
+          </div>
+          <button class="chip-toggle hist-fails" type="button" data-tip="${t("Takes failed plays out of this list. They stay saved.")}">${icon("eye-off")}<span>${t("Hide fails")}</span></button>
         </div>
         <div class="hist-list"></div>
       </section>`;
@@ -205,8 +217,8 @@ export class HistoryView {
   private fitActivity(): void {
     const body = this.el.querySelector<HTMLElement>(".hist-body");
     if (!body?.clientWidth) return;
-    // panel padding and the day labels; a cell and its gap take 14 px at least
-    const weeks = Math.max(13, Math.min(WEEKS, Math.floor((body.clientWidth - 2 * 18 - 36 + 3) / 14)));
+    // the day labels and the slant; a cell and its gap take 14 px at least
+    const weeks = Math.max(13, Math.min(WEEKS, Math.floor((body.clientWidth - 2 * 32 - 72 + 3) / 14)));
     if (weeks === this.weeks) return;
     this.weeks = weeks;
     const h = historyNow();
@@ -225,7 +237,7 @@ export class HistoryView {
     const state = busy ? t("Reading your scores from osu!…") : at ? t("Synced with osu! {when}", { when: relativeTime(at) }) : t("Not synced with osu! yet");
     host.innerHTML = `
       <span class="hist-synced">${state}</span>
-      <button class="icon-btn hist-sync-btn${busy ? " busy" : ""}" type="button" data-tip="${busy ? state : `${t("Sync with osu!")} · ${state}`}" aria-label="${t("Sync with osu!")}"${busy ? " disabled" : ""}>${icon("refresh")}</button>`;
+      <button class="icon-btn hist-sync-btn${busy ? " busy" : ""}" type="button" data-tip="${busy ? state : `${t("Sync with osu!")}\n${state}`}" aria-label="${t("Sync with osu!")}"${busy ? " disabled" : ""}>${icon("refresh")}</button>`;
   }
 
   /** osu!'s numbers for the ruleset when it has them, else totals from the plays. */
@@ -240,6 +252,10 @@ export class HistoryView {
     const list = this.el.querySelector<HTMLElement>(".hist-list");
     if (!h || !list) return;
     this.el.querySelectorAll<HTMLElement>(".hist-tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === this.tab));
+    const fails = this.el.querySelector<HTMLElement>(".hist-fails")!;
+    fails.hidden = this.tab !== "recent";
+    fails.classList.toggle("active", store.prefs.hideFails);
+    fails.setAttribute("aria-pressed", String(store.prefs.hideFails));
     const plays = this.plays(h);
     list.innerHTML =
       this.tab === "recent"
@@ -251,6 +267,12 @@ export class HistoryView {
             : this.tab === "heart"
               ? this.pulse()
               : this.most(h, plays);
+  }
+
+  /** Another list was picked: it comes in like a page. */
+  private renderAnew(): void {
+    this.renderList();
+    arrive(this.el.querySelector<HTMLElement>(".hist-list")!);
   }
 
   /** Your pulse over every try with it: what it comes to, by day and by difficulty. */
@@ -274,7 +296,7 @@ export class HistoryView {
       });
     this.rows = listed.map((m) => ({ map: this.pulseIds.get(m.md5) ?? undefined, mode: m.mode }));
     return `
-      <div class="hist-tiles hr-tiles">${this.pulseTiles(sum)}</div>
+      <div class="figures hr-tiles">${this.pulseTiles(sum)}</div>
       ${pulseDays(sum)}
       <div class="prow hrow hrow-head label-caps">
         <span class="hrow-title">${t("By difficulty")}</span><span></span>
@@ -300,7 +322,7 @@ export class HistoryView {
       const idx = id ? mapIndexOf(id) : undefined;
       const map = idx !== undefined ? store.snap!.maps[idx] : null;
       const set = map ? store.snap!.sets[map.set] : null;
-      return [set ? esc(displayTitle(set, store.prefs.unicode)) : "", playWhen(at)].filter(Boolean).join(" · ");
+      return [set ? esc(displayTitle(set, store.prefs.unicode)) : "", playWhen(at)].filter(Boolean).join(", ");
     };
     const bpm = (v: number): string => `${Math.round(v)}<small> bpm</small>`;
     return [
@@ -401,7 +423,7 @@ export class HistoryView {
       ? `<p class="hist-note">${t("Fails and restarts count too while Fumen follows osu! through tosu (Settings, While you play).")}</p>`
       : "";
     return `${nav}
-      <div class="hist-tiles wk-tiles">${tiles}</div>
+      <div class="figures wk-tiles">${tiles}</div>
       <div class="label-caps hist-day">${t("When you played")}</div>
       ${weekChart(list, from)}
       ${this.weekSkills(h, list, from, to)}
@@ -428,7 +450,7 @@ export class HistoryView {
       <div class="label-caps hist-day">${t("Skills that went up")}</div>
       <div class="wk-moves">${moved
         .map(
-          (m) => `<div class="panel wk-move">
+          (m) => `<div class="plate wk-move">
             <span class="wk-move-name">${esc(m.index === 0 ? skillName("overall") : SKILL_LABEL[SKILLSETS[m.index - 1]])} ${m.keys}K</span>
             <span class="wk-move-vals num">${m.before === null ? "" : `${fixed(m.before, 2)} → `}<b>${fixed(m.after, 2)}</b></span>
             <span class="wk-move-up num">${m.before === null ? t("new") : `+${fixed(m.after - m.before, 2)}`}</span>
@@ -472,7 +494,7 @@ export class HistoryView {
       const p1 = reached ? 1 : progress(open, after);
       const values = after === null ? "" : before === null ? esc(goalValue(g, after)) : `${esc(goalValue(g, before))} → ${esc(goalValue(g, after))}`;
       cards.push(`
-        <div class="panel goal wk-goal">
+        <div class="plate goal wk-goal">
           <div class="goal-head">${icon(reached ? "check" : "flag", reached ? "goal-ic wk-goal-done" : "goal-ic")}<span class="goal-title">${esc(goalTitle(g))}</span></div>
           <div class="goal-bar wk-goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(p1 * 100)}"><span style="--p:${p1.toFixed(3)}"></span><i style="--p:${p0.toFixed(3)}"></i></div>
           <div class="goal-line num"><span>${reached ? t("Reached") : values}</span><span class="goal-to">${esc(goalTarget(g))}</span></div>
@@ -509,7 +531,7 @@ export class HistoryView {
           : "";
         return `
           <div class="wk-sitting${open ? " open" : ""}" data-sitting="${s.start}">
-            <button type="button" class="wk-sit-head" aria-expanded="${open}">
+            <button type="button" class="wk-sit-head plate" aria-expanded="${open}">
               <span class="wk-sit-when"><b>${esc(dayLabel(s.start))}</b> <span class="num">${timeOfDay(s.start)}–${timeOfDay(s.end)}</span></span>
               <span class="wk-sit-time num">${spent(s.playing)}</span>
               <span class="wk-sit-out"><span class="num">${tn(s.events.length, "<b>{n}</b> try", "<b>{n}</b> tries")}</span><span>${out}</span></span>
@@ -523,7 +545,39 @@ export class HistoryView {
     return `<div class="wk-sittings">${html}</div>`;
   }
 
-  private recent(plays: Play[]): string {
+  /** The plays the recent list goes through: all of them, or without the fails. */
+  private listed(plays: Play[]): Play[] {
+    return store.prefs.hideFails ? plays.filter((p) => !p.failed) : plays;
+  }
+
+  /** Hides the fails or shows them again. Further down the list, the play at its top stays where it is. */
+  private toggleFails(): void {
+    const plays = this.plays(historyNow()!);
+    const under = this.el.querySelector(".hist-bar")!.getBoundingClientRect().bottom;
+    const rows = [...this.el.querySelectorAll<HTMLElement>(".hist-list .prow")];
+    const row = rows.find((r) => r.getBoundingClientRect().bottom > under);
+    const y = row?.getBoundingClientRect().top ?? 0;
+    const play = row && row !== rows[0] ? this.rows[+row.dataset.i!].play : undefined;
+    setPrefs({ hideFails: !store.prefs.hideFails });
+    const list = this.listed(plays);
+    // it, or the next older one when it was a fail; "Show more" as often as it takes
+    const i = play ? list.findIndex((p) => p.date <= play.date) : -1;
+    this.shownRows = Math.max(this.shownRows, Math.ceil((i + 1) / PAGE) * PAGE);
+    this.el.querySelector(".hist-grades")!.innerHTML = partsEdge(gradeParts(list));
+    this.renderList();
+    const to = this.el.querySelector(`.hist-list [data-i="${i}"]`);
+    if (to) this.el.scrollTop += to.getBoundingClientRect().top - y;
+  }
+
+  private recent(all: Play[]): string {
+    const plays = this.listed(all);
+    if (!plays.length) {
+      this.rows = [];
+      return `<div class="empty-state">${icon("clock")}
+        <div class="empty-title">${all.length ? t("Nothing but fails here") : t("Nothing played here yet")}</div>
+        ${all.length ? `<div class="empty-sub">${t("Turn off “Hide fails” to see them.")}</div>` : ""}
+      </div>`;
+    }
     const shown = plays.slice(0, this.shownRows);
     this.rows = shown.map((p) => ({ map: p.map, beatmap: p.beatmap, beatmapId: p.beatmapId, mode: p.mode, play: p }));
     let out = "";
@@ -603,7 +657,7 @@ export class HistoryView {
     const bg = map ? (map.bg ?? set!.bg) : undefined;
     return {
       title,
-      sub: [ruleset, version, artist].filter(Boolean).map(esc).join(" · "),
+      sub: [ruleset, version, artist].filter(Boolean).map((w) => `<span>${esc(w)}</span>`).join(""),
       art: bg ? thumbUrl(bg, 160) : online?.setId ? osuCoverUrl(online.setId) : null,
       sr: map?.sr ?? online?.sr,
       inLib: !!map,
@@ -613,7 +667,7 @@ export class HistoryView {
   private rowStart(r: Row, i: number, extra: string, cls: string): string {
     const d = this.describe(r);
     return `
-      <div class="${cls}${d.inLib ? " in-lib" : ""}" data-i="${i}"${d.inLib ? ` role="button" tabindex="0"` : ""}>
+      <div class="${cls} plate${d.inLib ? " in-lib" : ""}" data-i="${i}"${d.inLib ? ` role="button" tabindex="0"` : ""}>
         ${extra}
         <span class="t-art${d.art ? "" : " img-missing"}">${d.art ? `<img src="${d.art}" alt="" loading="lazy" decoding="async" />` : ""}</span>
         <div class="prow-text"><div class="t-title">${esc(d.title)}</div><div class="t-sub">${d.sub}</div></div>
@@ -633,7 +687,7 @@ export class HistoryView {
     return `${this.rowStart(p, i, withTop ? `<span class="prow-pos num">#${p.top}</span>` : "", `prow${withTop ? " has-pos" : ""}${p.failed ? " failed" : ""}`)}
         <span class="prow-mods" ${mods.length > 14 ? `data-tip="${esc(mods)}"` : ""}>${esc(mods)}</span>
         <span class="grade" style="--c:${g.color}" data-tip="${playScoreTip(p)}">${p.failed ? "F" : g.label}</span>
-        <span class="prow-acc num">${pct(p.acc)}</span>
+        <span class="prow-acc num">${pct(p.acc)}${hitsHtml(p)}</span>
         <span class="prow-pp num">${p.pp ? `${num(Math.round(p.pp))}pp` : ""}</span>
         <span class="prow-when" data-tip="${playWhenTip(p)}">${when}</span>
       ${this.rowEnd(p, mapIndexOf(p.map) !== undefined)}`;
@@ -697,23 +751,24 @@ export class HistoryView {
         if (this.tab === tab.dataset.tab) return;
         this.tab = tab.dataset.tab as Tab;
         this.shownRows = PAGE;
-        return this.renderList();
+        return this.renderAnew();
       }
       if (target.closest(".hist-more")) {
         this.shownRows += PAGE;
         return this.renderList();
       }
+      if (target.closest(".hist-fails")) return this.toggleFails();
       if (target.closest(".hist-sync-btn")) return void this.sync();
       const step = target.closest<HTMLButtonElement>(".wk-prev, .wk-next");
       if (step) {
         this.weekAt = weekShift(this.weekAt, step.classList.contains("wk-prev") ? -1 : 1);
         this.openSitting = null;
-        return this.renderList();
+        return this.renderAnew();
       }
       if (target.closest(".wk-now")) {
         this.weekAt = weekStart(Date.now());
         this.openSitting = null;
-        return this.renderList();
+        return this.renderAnew();
       }
       // a sitting: its row opens and closes it, its block in the week opens it
       const sit = target.closest<HTMLElement>(".wk-sit-head, .wk-block");
@@ -776,17 +831,30 @@ export class HistoryView {
   }
 }
 
+/** the plays by grade, for the edge under the page's top */
+function gradeParts(plays: readonly Play[]): Part[] {
+  const n = (...ranks: number[]) => plays.filter((p) => (p.failed ? ranks.includes(-1) : ranks.includes(p.rank))).length;
+  return [[6, 7], [4, 5], [3], [2], [1], [0], [-1]].map((ranks) => ({ label: rankInfo(ranks[0]).label, n: n(...ranks), color: rankInfo(ranks[0]).color })).filter((p) => p.n > 0);
+}
+
+/** what a play is made of, small, under its accuracy */
+function hitsHtml(p: Play): string {
+  if (!p.hits) return "";
+  const parts = playParts({ mode: p.mode, statistics: p.hits, maximumStatistics: {} }).filter((x) => x.n > 0);
+  return `<span class="prow-hits">${parts.map((x) => `<i style="flex:${x.n};--c:${x.color}"></i>`).join("")}</span>`;
+}
+
 // ── tiles ─────────────────────────────────────────────────────────────────
 
 function tile(k: string, v: string, sub: string, extra = ""): string {
-  return `<div class="panel hist-tile"><span class="tile-k">${k}</span><b class="tile-v num">${v}</b><span class="tile-s">${sub}</span>${extra}</div>`;
+  return `<div class="figure"><span class="figure-k">${k}</span><b class="figure-v num">${v}</b><span class="figure-s">${sub}</span>${extra}</div>`;
 }
 
 function osuTiles(st: OsuModeStats, account: OsuAccount | null): string {
   const ranks = [st.rank ? `#${num(st.rank)}` : "", st.countryRank ? (account?.country ? t("#{rank} in {country}", { rank: num(st.countryRank), country: esc(account.country) }) : `#${num(st.countryRank)}`) : ""].filter(Boolean);
   const hours = (st.playTime ?? 0) / 3600;
   return [
-    tile(t("Performance"), `${num(Math.round(st.pp ?? 0))}pp`, ranks.length ? ranks.join(" · ") : t("No rank yet")),
+    tile(t("Performance"), `${num(Math.round(st.pp ?? 0))}pp`, ranks.length ? spans(ranks) : t("No rank yet")),
     rankTile(st.rankHistory ?? []),
     tile(t("Accuracy"), st.accuracy ? pct(st.accuracy) : "–", t("on your top plays")),
     tile(t("Time played"), hours >= 1 ? `${num(Math.round(hours))} h` : `${Math.round(hours * 60)} min`, tn(st.playCount ?? 0, "{n} play on osu!", "{n} plays on osu!")),
@@ -817,9 +885,9 @@ function pulseDays(s: HeartTotals): string {
   const label = (day: string): string => new Date(`${day}T12:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" });
   return `
     <div class="label-caps hist-day">${t("By day")}</div>
-    <div class="panel hr-days" style="--n:${days.length}">${days
+    <div class="hr-days" style="--n:${days.length}">${days
       .map(
-        (d) => `<div class="hr-day" data-tip="${esc(label(d.day))} · ${t("average {a}, highest {b}", { a: Math.round(d.avg), b: d.max })}${d.hrv === null ? "" : ` · HRV ${Math.round(d.hrv)} ms`} · ${tn(d.tries, "{n} try", "{n} tries")}">
+        (d) => `<div class="hr-day" data-tip="${esc(label(d.day))}: ${t("average {a}, highest {b}", { a: Math.round(d.avg), b: d.max })}${d.hrv === null ? "" : `, HRV ${Math.round(d.hrv)} ms`}, ${tn(d.tries, "{n} try", "{n} tries")}">
           <i class="hr-day-avg" style="height:${y(d.avg)}%"></i><b class="hr-day-max" style="bottom:${y(d.max)}%"></b></div>`,
       )
       .join("")}</div>
@@ -871,7 +939,7 @@ function weekNav(monday: number, earlier: boolean): string {
 
 /** What a sitting was, for its block in the week. */
 function sittingTip(s: Sitting): string {
-  return [`${timeOfDay(s.start)}–${timeOfDay(s.end)}`, spent(s.playing), tn(s.events.length, "{n} try", "{n} tries"), tn(s.passes, "{n} pass", "{n} passes")].join(" · ");
+  return [`${timeOfDay(s.start)}–${timeOfDay(s.end)}`, spent(s.playing), tn(s.events.length, "{n} try", "{n} tries"), tn(s.passes, "{n} pass", "{n} passes")].join(", ");
 }
 
 /** The seven days as lines through the day, each sitting a block where it was. */
@@ -898,7 +966,7 @@ function weekChart(list: Sitting[], monday: number): string {
         <span class="wk-day-sum num">${ms ? spent(ms) : ""}</span>
       </div>`;
   });
-  return `<div class="panel wk-days">${days.join("")}
+  return `<div class="wk-days">${days.join("")}
       <div class="wk-day wk-hours num"><span></span><div class="wk-axis"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div><span></span></div>
     </div>`;
 }
@@ -968,7 +1036,7 @@ function activity(plays: Play[], weeks: number): string {
       }
       const c = counts.get(d) ?? 0;
       const level = c ? Math.min(4, Math.ceil(Math.sqrt(c / max) * 4)) : 0;
-      const label = `${c ? tn(c, "{n} play", "{n} plays") : t("No plays")} · ${cellFmt.format(new Date(d * 86_400_000))}`;
+      const label = `${c ? tn(c, "{n} play", "{n} plays") : t("No plays")}, ${cellFmt.format(new Date(d * 86_400_000))}`;
       cells.push(`<i class="l${level}" data-tip="${esc(label)}"></i>`);
     }
   }
@@ -979,8 +1047,8 @@ function activity(plays: Play[], weeks: number): string {
     streak > 1 ? tn(streak, "longest streak {n} day", "longest streak {n} days") : "",
   ].filter(Boolean);
   return `
-    <section class="panel hist-activity">
-      <div class="panel-head"><div class="label-caps">${t("Activity")}</div><div class="meta-line num">${sum.map((s) => `<span>${s}</span>`).join("")}</div></div>
+    <section class="section hist-activity">
+      <div class="shelf-head"><h2 class="section-title">${t("Activity")}</h2><div class="meta-line num">${sum.map((s) => `<span>${s}</span>`).join("")}</div></div>
       <div class="heat" style="--weeks:${weeks}">
         <div class="heat-months">${months.join("")}</div>
         <div class="heat-days"><span>${t("Mon")}</span><span></span><span>${t("Wed")}</span><span></span><span>${t("Fri")}</span><span></span><span></span></div>

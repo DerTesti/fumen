@@ -12,6 +12,7 @@
  *
  * Out of Fumen: the RPRO bot's lines, a sheet (copied), CSV and JSON files (lib/pool-export.ts),
  * and a showcase picture (pool-showcase.ts), copied or saved. */
+import { clickSound } from "../ui/click-sounds";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, asApiError, osuCoverUrl, osuMapUrl, thumbUrl } from "../lib/api";
 import { DRAG_TYPE } from "../lib/collections";
@@ -30,9 +31,9 @@ import { attachSegIndicator, openMenu, toast, uiConfirm, uiPrompt, type MenuEntr
 import { icon } from "../ui/icons";
 import { openSet } from "./actions";
 import { importSets, importTarget } from "./import";
-import { choices, matchEvents, matches, matchesOf, matchState, slotOfBeatmap, strengths, type Choices, type Match } from "../lib/matches";
+import { choices, matchEvents, matches, matchesOf, matchState, slotOfBeatmap, strengths, type Choices, type Match, type Side } from "../lib/matches";
 import { openMatchDialog } from "./match-dialog";
-import { matchLine, matchWhen, sideName } from "./match";
+import { matchWhen, sideName } from "./match";
 import { onStream, openOverlayDialog, overlayEvents, overlayPort } from "./overlay";
 import { drawShowcase, pngBytes } from "./pool-showcase";
 import { exportRows, fileName, toCsv, toJson, toTsv } from "../lib/pool-export";
@@ -43,17 +44,19 @@ import { ppText } from "./pp";
 
 export type PoolTab = "slots" | "matches" | "players";
 
-/** A match as a line: when (or what it's at), who plays, the points. */
+/** A match as a line: when (or what it's at), red and blue with the points between them. */
 function matchRow(m: Match, pool: Pool, withPool: boolean): string {
   const s = matchState(m, (b) => slotOfBeatmap(pool, b));
-  const pts = s.status === "upcoming" ? "" : `<b class="${s.winner === "red" ? "won" : ""}">${s.points.red}</b><i>–</i><b class="${s.winner === "blue" ? "won" : ""}">${s.points.blue}</b>`;
+  const points = (side: Side) => `<b class="${side}${s.winner === side ? " won" : ""}">${s.points[side]}</b>`;
   const when = m.at ? matchWhen(m.at) : t("No time yet");
   const stream = onStream() === m.id && overlayPort() ? `<span class="mr-stream">${t("On stream")}</span>` : "";
-  return `<button class="match-row is-${s.status}" type="button" data-match="${esc(m.id)}">
+  const sub = [withPool ? pool.name : "", s.status === "upcoming" && m.at ? relativeTime(m.at) : "", t("best of {n}", { n: m.bestOf })].filter(Boolean);
+  return `<button class="match-row plate is-${s.status}" type="button" data-match="${esc(m.id)}">
     <span class="mr-when num">${s.status === "live" ? `<span class="mr-live">${t("Live")}</span>` : esc(when)}</span>
-    <span class="mr-names"><span class="red">${esc(sideName(m, "red"))}</span><small>vs</small><span class="blue">${esc(sideName(m, "blue"))}</span>${stream}</span>
-    <span class="mr-sub">${esc([withPool ? pool.name : "", s.status === "upcoming" && m.at ? relativeTime(m.at) : s.status === "done" ? matchLine(m, s) : "", t("best of {n}", { n: m.bestOf })].filter(Boolean).join(" · "))}</span>
-    <span class="mr-points num">${pts}</span>
+    <span class="mr-side red${s.winner === "blue" ? " lost" : ""}">${esc(sideName(m, "red"))}</span>
+    <span class="mr-score num">${s.status === "upcoming" ? `<small>vs</small>` : points("red") + points("blue")}</span>
+    <span class="mr-side blue${s.winner === "red" ? " lost" : ""}">${esc(sideName(m, "blue"))}</span>
+    <span class="mr-sub">${stream}${sub.map((w) => `<span>${esc(w)}</span>`).join("")}</span>
     ${icon("chevron-right")}
   </button>`;
 }
@@ -109,9 +112,9 @@ export class PoolsView {
           <h1 class="view-title">${t("Tournament")}</h1>
           <div class="view-sub">${t("Map pools by slot, their matches from osu!'s multiplayer rooms, and an overlay for the stream.")}</div>
         </div>
-        <div class="pool-head-tools">
-          <button class="btn btn-sm" type="button" data-act="overlay">${icon("play")}<span>${overlayPort() ? t("Overlay is on") : t("Stream overlay")}</span></button>
-          <button class="btn btn-primary btn-sm" type="button" data-act="new">${icon("plus")}<span>${t("New pool")}</span></button>
+        <div class="view-tools">
+          <button class="btn" type="button" data-act="overlay">${icon("play")}<span>${overlayPort() ? t("Overlay is on") : t("Stream overlay")}</span></button>
+          <button class="btn btn-primary" type="button" data-act="new">${icon("plus")}<span>${t("New pool")}</span></button>
         </div>
       </header>`;
     if (!list.length) {
@@ -142,20 +145,20 @@ export class PoolsView {
         const pips = codes
           .map((c) => {
             const k = kindOfSlot(p, c)!;
-            return `<i class="${poolSlot(p, c) ? "on" : ""}" style="--k:${kindInfo(k.code).color}"></i>`;
+            return `<i${poolSlot(p, c) ? "" : ` class="off"`} style="--c:${kindInfo(k.code).color}"></i>`;
           })
           .join("");
-        return `<button class="pool-card" type="button" data-pool="${esc(p.id)}">
-          <span class="pool-card-art">${covers.length ? covers.map((u) => `<img src="${u}" alt="" loading="lazy" decoding="async">`).join("") : icon("flag")}</span>
-          <span class="pool-card-body">
-            <span class="pool-card-name">${esc(p.name)}</span>
-            <span class="pool-card-sub num">${[esc(poolRuleset(p)), t("{n} of {total}", { n: num(p.slots.length), total: num(codes.length) }), range].filter(Boolean).join(" · ")}</span>
-            <span class="pool-pips">${pips}</span>
+        return `<button class="card pool-card" type="button" data-pool="${esc(p.id)}">
+          <span class="tl">
+            <span class="tl-slices">${covers.map((u) => `<span><img src="${u}" alt="" loading="lazy" decoding="async"></span>`).join("")}</span>
+            <span class="tl-corner"><span class="tl-modes"><b>${esc(poolRuleset(p))}</b></span></span>
+            <span class="tl-text"><b>${esc(p.name)}</b><span class="pool-card-sub num"><span>${t("{n} of {total} slots", { n: num(p.slots.length), total: num(codes.length) })}</span>${range ? `<span>${range}</span>` : ""}</span></span>
+            <span class="tl-spread">${pips}</span>
           </span>
         </button>`;
       })
       .join("");
-    this.el.innerHTML = `${head}${this.scheduleHtml()}<div class="label-caps pool-section">${t("Pools")}</div><div class="pool-cards">${cards}</div>`;
+    this.el.innerHTML = `${head}${this.scheduleHtml()}<section class="section"><h2 class="section-title">${t("Pools")}</h2><div class="pool-cards">${cards}</div></section>`;
   }
 
   /** The matches that are on, coming up, and the last few over, across the pools. */
@@ -172,7 +175,7 @@ export class PoolsView {
       .sort((a, b) => (b.m.result?.end ?? b.m.at ?? b.m.updated) - (a.m.result?.end ?? a.m.at ?? a.m.updated))
       .slice(0, 4);
     const rows = [...live, ...coming.slice(0, 8), ...over].map((x) => matchRow(x.m, x.pool, true)).join("");
-    return `<div class="label-caps pool-section">${t("Matches")}</div><div class="match-rows">${rows}</div>`;
+    return `<section class="section"><h2 class="section-title">${t("Matches")}</h2><div class="match-rows">${rows}</div></section>`;
   }
 
   // ── one pool ──────────────────────────────────────────────────────────
@@ -186,12 +189,15 @@ export class PoolsView {
         <div class="pool-head-text">
           <button class="pool-back" type="button">${icon("chevron-left")}<span>${t("Tournament")}</span></button>
           <h1 class="view-title">${esc(p.name)}</h1>
-          <div class="view-sub pool-sub num"></div>
+          <div class="view-sub meta-line pool-sub num"></div>
         </div>
-        <div class="pool-head-tools">
-          ${rproFits(p) ? `<button class="btn btn-sm" type="button" data-act="rpro" data-tip="${t("One line per slot, like the RPRO bot's Test match takes them")}">${icon("copy")}<span>${t("Copy for the RPRO bot")}</span></button>` : ""}
-          <button class="btn btn-sm" type="button" data-act="export">${icon("download")}<span>${t("Export")}</span></button>
+        <div class="view-tools">
+          ${rproFits(p) ? `<button class="btn" type="button" data-act="rpro" data-tip="${t("One line per slot, like the RPRO bot's Test match takes them")}">${icon("copy")}<span>${t("Copy for the RPRO bot")}</span></button>` : ""}
+          <button class="btn" type="button" data-act="export">${icon("download")}<span>${t("Export")}</span></button>
           <button class="icon-btn" type="button" data-act="pool-menu" aria-label="${t("More")}" data-tip="${t("More")}">${icon("more-vert")}</button>
+        </div>
+        <div class="pool-curve" role="list" aria-label="${t("Star rating by slot")}">
+          ${codes.map((c) => `<button class="pc-bar${poolSlot(p, c) ? "" : " is-empty"}" type="button" role="listitem" data-slot="${esc(c)}" style="--k:${kindInfo(kindOfSlot(p, c)!.code).color}"><b class="num"></b><i></i><span>${esc(c)}</span></button>`).join("")}
         </div>
       </header>
       <div class="seg-tabs pool-tabs" role="tablist" aria-label="${t("Pool")}">
@@ -209,14 +215,8 @@ export class PoolsView {
     const body = this.el.querySelector<HTMLElement>(".pool-body")!;
     if (this.tab === "matches") body.innerHTML = this.matchesHtml(p);
     else if (this.tab === "players") body.innerHTML = this.playersHtml(p);
-    else {
-      body.innerHTML = `
-        <div class="pool-curve" role="list" aria-label="${t("Star rating by slot")}">
-          ${codes.map((c) => `<button class="pc-bar${poolSlot(p, c) ? "" : " is-empty"}" type="button" role="listitem" data-slot="${esc(c)}" style="--k:${kindInfo(kindOfSlot(p, c)!.code).color}"><i></i><span>${esc(c)}</span></button>`).join("")}
-        </div>
-        <div class="pool-kinds">${p.categories.map((k) => this.kindHtml(p, k)).join("")}</div>`;
-      this.refreshNumbers(p);
-    }
+    else body.innerHTML = `<div class="pool-kinds">${p.categories.map((k) => this.kindHtml(p, k)).join("")}</div>`;
+    this.refreshNumbers(p);
   }
 
   private matchesHtml(p: Pool): string {
@@ -286,8 +286,7 @@ export class PoolsView {
     const codes = k.count === 1 ? [k.code] : Array.from({ length: k.count }, (_, i) => `${k.code}${i + 1}`);
     return `<section class="pool-kind" data-kind="${esc(k.code)}">
       <div class="pool-kind-head">
-        <span class="slot-code" style="--k:${info.color}">${esc(k.code)}</span>
-        <b>${esc(info.name)}</b>
+        <h2>${esc(info.name)}</h2>
         <span class="pool-kind-mods">${k.mods.length ? k.mods.map((m) => `<span class="mod-tag">${m}</span>`).join("") : esc(t("No mods"))}</span>
         <span class="pool-kind-range num"></span>
       </div>
@@ -300,9 +299,9 @@ export class PoolsView {
     const s = poolSlot(p, code);
     const chip = `<span class="slot-code" style="--k:${info.color}">${esc(code)}</span>`;
     if (!s) {
-      return `<div class="pslot is-empty" data-slot="${esc(code)}">
+      return `<div class="pslot plate is-empty" data-slot="${esc(code)}">
         ${chip}
-        <button class="pslot-add" type="button">${icon("plus")}<span>${t("Pick a map")}</span></button>
+        <button class="btn btn-sm pslot-add" type="button">${icon("plus")}<span>${t("Pick a map")}</span></button>
         <span class="pslot-hint">${t("or drag a difficulty here from the library")}</span>
       </div>`;
     }
@@ -310,7 +309,7 @@ export class PoolsView {
     const c = slotChart(s);
     if (!c) {
       // gone from the library, and nothing kept about it
-      return `<div class="pslot is-missing" data-slot="${esc(code)}" draggable="true">
+      return `<div class="pslot plate is-missing" data-slot="${esc(code)}" draggable="true">
         ${chip}
         <span class="t-art img-missing"></span>
         <div class="pslot-text"><div class="t-title">${t("Not in your library any more")}</div><div class="t-sub num">${s.onlineId ? t("osu! beatmap {id}", { id: s.onlineId }) : esc(s.md5 ?? "")}</div></div>
@@ -331,14 +330,14 @@ export class PoolsView {
     const action = away
       ? `<button class="icon-btn sm pslot-get" type="button" aria-label="${t("Download the set")}" data-tip="${t("Download the set")}">${icon("download")}</button>`
       : `<button class="icon-btn sm pslot-play" type="button" aria-label="${playing ? t("Pause") : t("Play")}">${icon(playing ? "pause" : "play")}</button>`;
-    return `<div class="pslot${away ? " is-away" : ""}" data-slot="${esc(code)}"${away ? "" : ` data-map="${c.mapIdx}"`} draggable="true">
+    return `<div class="pslot plate${away ? " is-away" : ""}" data-slot="${esc(code)}"${away ? "" : ` data-map="${c.mapIdx}"`} draggable="true">
       ${chip}
       <span class="t-art${art ? "" : " img-missing"}">${art ? `<img src="${art}" alt="" loading="lazy" decoding="async">` : ""}</span>
       <div class="pslot-text">
         <div class="t-title">${esc(c.title)}${away ? ` <span class="pslot-away">${t("not in your library")}</span>` : ""}</div>
-        <div class="t-sub">${esc(c.artist)} · ${esc(c.version)} · ${esc(c.creator)}</div>
+        <div class="t-sub"><span>${esc(c.version)}</span><span>${esc(c.artist)}</span><span>${esc(c.creator)}</span></div>
       </div>
-      <span class="pslot-facts num">${facts.join(" · ")}${fits === false ? ` <span class="pslot-warn" data-tip="${t("Doesn't look like {kind}", { kind: esc(kindInfo(k.code).name.toLowerCase()) })}">${icon("alert")}</span>` : ""}</span>
+      <span class="pslot-facts num">${facts.map((f) => `<span>${f}</span>`).join("")}${fits === false ? ` <span class="pslot-warn" data-tip="${t("Doesn't look like {kind}", { kind: esc(kindInfo(k.code).name.toLowerCase()) })}">${icon("alert")}</span>` : ""}</span>
       <span class="pslot-sr">${srChip(this.stars.get(code) ?? chartStars(c, k.mods))}</span>
       <span class="pslot-pp num">${modText(k.mods) ? `<small>${modText(k.mods)}</small>` : ""}<b>–</b></span>
       ${action}
@@ -383,7 +382,8 @@ export class PoolsView {
     for (const bar of this.el.querySelectorAll<HTMLElement>(".pc-bar")) {
       const v = stars.get(bar.dataset.slot!);
       bar.style.setProperty("--h", v === undefined ? "0" : String(Math.max(0.08, (v - floor) / Math.max(0.01, hi - floor))));
-      bar.dataset.tip = v === undefined ? t("{slot}: empty", { slot: bar.dataset.slot! }) : `${bar.dataset.slot} · ${fixed(v, 2)}★`;
+      bar.querySelector("b")!.textContent = v === undefined ? "" : fixed(v, 2);
+      bar.dataset.tip = v === undefined ? t("{slot}: empty", { slot: bar.dataset.slot! }) : `${bar.dataset.slot}, ${fixed(v, 2)}★`;
     }
     for (const sec of this.el.querySelectorAll<HTMLElement>(".pool-kind")) {
       const code = sec.dataset.kind!;
@@ -396,14 +396,15 @@ export class PoolsView {
       const total = slotCodes(p.categories).length;
       if (length !== undefined) sub.setAttribute("data-length", String(length));
       const len = +(sub.getAttribute("data-length") ?? 0);
-      sub.textContent = [
+      sub.innerHTML = [
         poolRuleset(p),
         t("{n} of {total} slots", { n: num(p.slots.length), total: num(total) }),
         vals.length ? `${fixed(lo, 2)}–${fixed(hi, 2)}★` : "",
         len ? t("{time} in all", { time: duration(len) }) : "",
       ]
         .filter(Boolean)
-        .join(" · ");
+        .map((w) => `<span>${esc(w)}</span>`)
+        .join("");
     }
   }
 
@@ -556,10 +557,12 @@ export class PoolsView {
       const png = await pngBytes(canvas);
       if (how === "copy") {
         await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([png as Uint8Array<ArrayBuffer>], { type: "image/png" }) })]);
+        clickSound("shutter");
         toast(t("Showcase image copied"), { kind: "success", timeout: 2600 });
         return;
       }
       const saved = await api.saveFile("png", fileName(p.name, "png"), png, t("Save showcase image"), t("PNG image"));
+      if (saved) clickSound("shutter");
       if (saved) toast(t("Saved as {file}", { file: saved }), { kind: "success", timeout: 2600 });
     } catch (e) {
       toast(`${t("Couldn't make the image.")} ${asApiError(e).message}`, { kind: "danger" });
@@ -601,6 +604,7 @@ export class PoolsView {
   }
 
   private bind(): void {
+    this.el.addEventListener("load", (e) => (e.target as Element).classList?.add("loaded"), true);
     this.el.addEventListener("click", (e) => {
       const el = e.target as Element;
       if (el.closest('[data-act="new"]')) {
@@ -636,7 +640,9 @@ export class PoolsView {
       if (menuBtn) return this.poolMenu(menuBtn, p);
       const bar = el.closest<HTMLElement>(".pc-bar");
       if (bar) {
-        const row = this.el.querySelector<HTMLElement>(`.pslot[data-slot="${CSS.escape(bar.dataset.slot!)}"]`);
+        const here = this.tab === "slots";
+        if (!here) go({ name: "pools", id: p.id }, { replace: true });
+        const row = (here ? this.el : document).querySelector<HTMLElement>(`.pslot[data-slot="${CSS.escape(bar.dataset.slot!)}"]`);
         row?.scrollIntoView({ block: "center", behavior: "smooth" });
         row?.classList.remove("flash");
         void row?.offsetWidth;

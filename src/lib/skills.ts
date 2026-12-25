@@ -26,6 +26,11 @@ import type { MapRow, MsdSkill, Play } from "./types";
 /** Etterna's skillsets, in the order of the SSR arrays (after overall) */
 export const SKILLSETS: readonly MsdSkill[] = ["stream", "jumpstream", "handstream", "stamina", "jackspeed", "chordjack", "technical"];
 
+/** The skillsets a key mode has. MinaCalc works technical out for 4K and 5K only: with more keys it
+ * comes out near zero on every chart, so 6K and 7K go without it. It's the last of them, so the
+ * others keep their places in the SSR arrays. */
+export const skillsetsOf = (keys: number): readonly MsdSkill[] => (keys > 5 ? SKILLSETS.slice(0, -1) : SKILLSETS);
+
 /** their names as Etterna shows them */
 export const SKILL_LABEL: Record<MsdSkill, string> = {
   stream: "Stream",
@@ -222,16 +227,17 @@ export interface Skill {
 }
 
 export interface SkillSheet {
+  /** the key mode's skillsets (`skillsetsOf`) */
   skills: Skill[];
-  /** the seven blended into one, as Etterna's overall rating */
+  /** those blended into one, as Etterna's overall rating */
   overall: number | null;
   /** plays behind it all */
   plays: number;
 }
 
-/** The skills from what counts (see `bestPerChart`). */
-export function skills(charts: Counted[]): SkillSheet {
-  const list = SKILLSETS.map((skillset, k): Skill => {
+/** The skills in a key mode from what counts there (see `bestPerChart`). */
+export function skills(charts: Counted[], keys = 4): SkillSheet {
+  const list = skillsetsOf(keys).map((skillset, k): Skill => {
     const rated = charts.filter((c) => ssrOf(c, k) > 0);
     const top = [...rated]
       .sort((a, b) => ssrOf(b, k) - ssrOf(a, k))
@@ -251,7 +257,7 @@ export function skills(charts: Counted[]): SkillSheet {
 export interface SkillPoint {
   /** unix ms: the last play of a day whose plays raised a chart's best */
   date: number;
-  /** overall, then the skillsets in SKILLSETS' order */
+  /** overall, then the key mode's skillsets (`skillsetsOf`) */
   values: number[];
 }
 
@@ -292,7 +298,7 @@ export function skillHistory(
   const slots = new Map<string, string[]>();
   const adds = new Map<string, number[][]>();
   // each skillset's values, highest first, kept as plays come in
-  const sorted: number[][] = SKILLSETS.map(() => []);
+  const sorted: number[][] = skillsetsOf(keys).map(() => []);
   const out: SkillPoint[] = [];
   let moved = false;
   for (let j = 0; j < list.length; j++) {
@@ -308,13 +314,13 @@ export function skillHistory(
       // a rate under the chart's best two changes nothing
       if (now.length !== was.length || now.some((v, i) => v !== was[i])) {
         for (const old of was) {
-          for (let k = 0; k < SKILLSETS.length; k++) {
+          for (let k = 0; k < sorted.length; k++) {
             const v = old[k + 1] ?? 0;
             if (v > 0) sorted[k].splice(place(sorted[k], v), 1);
           }
         }
         for (const add of now) {
-          for (let k = 0; k < SKILLSETS.length; k++) {
+          for (let k = 0; k < sorted.length; k++) {
             const v = add[k + 1] ?? 0;
             if (v > 0) sorted[k].splice(place(sorted[k], v), 0, v);
           }

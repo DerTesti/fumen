@@ -15,10 +15,11 @@
  */
 import { asApiError } from "../lib/api";
 import { danAt, loadChart, MSD_SKILLS, msdAt, topSkill } from "../lib/charts";
+import { skillsetsOf } from "../lib/skills";
 import { CORE_PATTERNS, danReadings, MODE_LABEL, patternGroups, SV_AMOUNT } from "../lib/dan";
-import { bpm, duration, esc, fixed, num, srChip } from "../lib/format";
+import { bpm, duration, esc, fixed, num, spans, srChip } from "../lib/format";
 import { store } from "../lib/store";
-import type { ChartData, DanRating, Msd, MsdSkill } from "../lib/types";
+import type { ChartData, DanRating, Msd } from "../lib/types";
 import { player } from "../player";
 import { attachSegIndicator } from "../ui/controls";
 import { icon } from "../ui/icons";
@@ -160,7 +161,7 @@ export class ChartPanel {
           <div class="graph-head"></div>
           <div class="graph-tip num"></div>
         </div>
-        <div class="graph-axis num"><span>0:00</span><span class="graph-hint">${d.kiai.length ? t("Notes per second · kiai shaded") : t("Notes per second")}</span><span class="axis-end">${duration(this.total() / player.rate)}</span></div>
+        <div class="graph-axis num"><span>0:00</span><span class="graph-hint">${d.kiai.length ? t("Notes per second, kiai shaded") : t("Notes per second")}</span><span class="axis-end">${duration(this.total() / player.rate)}</span></div>
         <div class="chart-stats${mania ? " has-dan" : ""}${this.hasMsd(d) ? " has-msd" : ""}">${this.statsHtml(d)}</div>
         ${mania ? this.maniaBlocks(d) : ""}
         ${field ? `<div class="chart-pp-slot"></div>` : ""}
@@ -259,7 +260,7 @@ export class ChartPanel {
       el.innerHTML = this.msdHtml;
       el.classList.remove("is-loading");
       el.dataset.tip = m
-        ? [t("Etterna's MSD, from its own calculator (MinaCalc)."), ...(Object.keys(MSD_SKILLS) as MsdSkill[]).map((s) => `${MSD_SKILLS[s]}: ${fixed(m[s], 2)}`)].join("\n")
+        ? [t("Etterna's MSD, from its own calculator (MinaCalc)."), ...skillsetsOf(Math.round(map.cs)).map((s) => `${MSD_SKILLS[s]}: ${fixed(m[s], 2)}`)].join("\n")
         : t("Etterna's MSD, from its own calculator (MinaCalc).");
     };
     msdAt(map.id, d, rate).then(fill, () => fill(null));
@@ -323,8 +324,7 @@ export class ChartPanel {
         const spec = g.specific
           .filter(([, s]) => s >= 0.01)
           .slice(0, 3)
-          .map(([n, s]) => `${esc(n)} <span class="num">${Math.round(s * 100)}%</span>`)
-          .join(" · ");
+          .map(([n, s]) => `${esc(n)} <b class="num">${Math.round(s * 100)}%</b>`);
         const speed = g.bpm
           ? `<span class="pat-val num">${g.mixed ? "~" : ""}<span class="pat-bpm" data-bpm="${g.bpm}">${Math.round(g.bpm * r)}</span> BPM</span>`
           : `<span class="pat-val"></span>`;
@@ -334,7 +334,7 @@ export class ChartPanel {
                 <div class="bar"><i style="width:${(g.amount / max) * 100}%"></i></div>
                 ${speed}
               </div>
-              ${spec ? `<div class="pat-spec">${spec}</div>` : ""}
+              ${spec.length ? `<div class="pat-spec facts">${spans(spec)}</div>` : ""}
             </div>`;
       })
       .join("");
@@ -372,7 +372,7 @@ export class ChartPanel {
           </div>
           ${
             keys > 1
-              ? `<div class="hands num">${t("Left hand {left} · right hand {right}", { left: `<b>${Math.round((left / hands) * 100)}%</b>`, right: `<b>${Math.round((right / hands) * 100)}%</b>` })}${centre ? ` · ${t("middle column {pct}% of all notes", { pct: Math.round((centre / all) * 100) })}` : ""}</div>`
+              ? `<div class="hands num">${t("Left hand {left}, right hand {right}", { left: `<b>${Math.round((left / hands) * 100)}%</b>`, right: `<b>${Math.round((right / hands) * 100)}%</b>` })}${centre ? `, ${t("middle column {pct}% of all notes", { pct: Math.round((centre / all) * 100) })}` : ""}</div>`
               : ""
           }
         </section>
@@ -438,7 +438,7 @@ export class ChartPanel {
       const ms = f * this.total();
       const a = this.data!.analysis;
       const nps = (a.density[Math.floor((ms - a.start) / 1000)] ?? 0) * player.rate;
-      tip.textContent = `${duration(ms / player.rate)} · ${Math.round(nps * 10) / 10} notes/s`;
+      tip.textContent = `${duration(ms / player.rate)}, ${Math.round(nps * 10) / 10} notes/s`;
       tip.style.left = `${x}px`;
       if (dragging) this.seek(ms);
     });

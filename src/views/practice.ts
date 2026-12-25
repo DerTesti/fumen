@@ -10,7 +10,7 @@
  *
  * A click on the graph still seeks; only a drag picks a part.
  */
-import { duration, fixed, num } from "../lib/format";
+import { duration, fixed, num, spans } from "../lib/format";
 import { hardest, metronome, notesIn, savedSection, saveSection, snapBeat, type Section } from "../lib/practice";
 import type { ChartData, PatternName } from "../lib/types";
 import { player, RATE_MIN, RATE_STEP } from "../player";
@@ -57,7 +57,7 @@ export class PracticePanel {
           <button class="chip-toggle fs-pr-climb" type="button" aria-pressed="false" data-tip="${t("Start the loop {down}× slower, {up}× faster each time round", { down: fixed(0.2, 2), up: fixed(0.05, 2) })}">${t("Speed up")}</button>
           <button class="chip-toggle fs-pr-clicks" type="button" aria-pressed="false" data-tip="${t("A tick on every beat, higher on the bar's first")}">${icon("metronome")}${t("Metronome")}</button>
         </div>
-        <span class="fs-pr-sub"></span>
+        <span class="fs-pr-sub facts"></span>
       </div>`;
   }
 
@@ -189,8 +189,8 @@ export class PracticePanel {
     if (this.climb) parts.push(t("{rate}× of {to}×", { rate: fixed(r, 2), to: fixed(this.climb.to, 2) }));
     const sub = el.querySelector(".fs-pr-sub")!;
     sub.innerHTML = s
-      ? `${parts.join(" · ")} · <button class="fs-speed-reset fs-pr-clear" type="button">${t("stop looping")}</button>`
-      : `${t("Drag across the graph to loop a part")}${parts.length ? ` · ${parts.join(" · ")}` : ""}`;
+      ? spans([...parts, `<button class="fs-speed-reset fs-pr-clear" type="button">${t("stop looping")}</button>`])
+      : spans([t("Drag across the graph to loop a part"), ...parts]);
     if (s && this.data) this.band(s.a, s.b);
     else el.querySelector<HTMLElement>(".fs-graph-loop")!.hidden = true;
   }

@@ -28,3 +28,6 @@ Thumbs.db
 # its deploy script) and Claude Code's local settings
 site/
 .claude/
+
+# the design from before 1.6, put together for its build (scripts/classic.mjs)
+/.classic/

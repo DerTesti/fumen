@@ -191,7 +191,7 @@ export class PpPanel {
     this.el.querySelector(".pp-mods")!.innerHTML = ppModsFor(this.mode)
       .map((m) => {
         const active = m === "DT" ? r > 1 : m === "HT" ? r < 1 : on.includes(m);
-        const tip = (m === "DT" && r > 1) || (m === "HT" && r < 1) ? `${PP_MOD_NAMES[m]} · ${fixed(r, 2)}×` : PP_MOD_NAMES[m];
+        const tip = (m === "DT" && r > 1) || (m === "HT" && r < 1) ? `${PP_MOD_NAMES[m]}, ${fixed(r, 2)}×` : PP_MOD_NAMES[m];
         return `<button class="chip-toggle pp-mod${active ? " active" : ""}" type="button" data-pp-mod="${m}" aria-pressed="${active}" data-tip="${esc(tip)}">${m}</button>`;
       })
       .join("");
@@ -225,7 +225,7 @@ export class PpPanel {
     const r = player.rate;
     maxEl.innerHTML = `${ppText(s.max)}<small>pp</small>`;
     const modText = [...this.mods(), ...(r > 1 ? ["DT"] : r < 1 ? ["HT"] : [])].join("");
-    sub.innerHTML = `${srChip(s.stars, "", icon("star-fill"))}<span>${esc(modText || t("No mods"))}${r !== 1 ? ` · ${fixed(r, 2)}×` : ""}</span>`;
+    sub.innerHTML = `${srChip(s.stars, "", icon("star-fill"))}<span>${esc(modText || t("No mods"))}${r !== 1 ? ` ${fixed(r, 2)}×` : ""}</span>`;
 
     this.el.querySelector(".pp-steps")!.innerHTML = PP_STEPS.map((acc, i) => {
       const p = plays[this.ask!.steps[i]];
@@ -235,7 +235,7 @@ export class PpPanel {
     const play = plays[this.ask.play];
     const lost = s.max - play.pp;
     this.el.querySelector(".pp-result b")!.innerHTML = `${ppText(play.pp)}<small>pp</small>`;
-    this.el.querySelector(".pp-result-sub")!.textContent = `${pct(play.acc)}${lost > 0.05 ? ` · −${ppText(lost)} pp` : ""}`;
+    this.el.querySelector(".pp-result-sub")!.textContent = `${pct(play.acc)}${lost > 0.05 ? `, −${ppText(lost)} pp` : ""}`;
     const touched = Object.values(this.counts).some((v) => v > 0) || this.combo !== null;
     this.el.querySelector<HTMLElement>(".pp-clear")!.hidden = !touched;
     const combo = this.el.querySelector<HTMLInputElement>("[data-pp-count='combo']");

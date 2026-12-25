@@ -6,9 +6,11 @@ import { t } from "../lib/i18n";
 import { closeAnimated } from "../ui/controls";
 import { icon } from "../ui/icons";
 
-/** `entries` newest first; `updated`: shown because Fumen was just updated */
-export function openChangelog(entries: ChangelogEntry[] = CHANGELOG, updated = false): void {
-  if (!entries.length) return;
+/** `entries` newest first; `updated`: shown because Fumen was just updated. Done when it's closed. */
+export function openChangelog(entries: ChangelogEntry[] = CHANGELOG, updated = false): Promise<void> {
+  if (!entries.length) return Promise.resolve();
+  let done!: () => void;
+  const closed = new Promise<void>((r) => (done = r));
   const title = updated ? t("New in Fumen {version}", { version: entries[0].version }) : t("Changelog");
   const bd = document.createElement("div");
   bd.className = "modal-backdrop dialog-backdrop";
@@ -40,6 +42,7 @@ export function openChangelog(entries: ChangelogEntry[] = CHANGELOG, updated = f
   const close = () => {
     document.removeEventListener("keydown", onKey, true);
     closeAnimated(bd);
+    done();
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return;
@@ -55,8 +58,12 @@ export function openChangelog(entries: ChangelogEntry[] = CHANGELOG, updated = f
     const act = (e.target as Element).closest<HTMLElement>("[data-act]")?.dataset.act;
     if (act === "close") close();
     else if (act === "all") {
+      // done once that one is closed
+      const last = done;
+      done = () => {};
       close();
-      openChangelog();
+      void openChangelog().then(last);
     }
   });
+  return closed;
 }

@@ -1,4 +1,4 @@
-//! lazer's skins, for the playfield preview.
+//! lazer's skins, for the playfield preview (osu!stable's: stable_skins.rs).
 //!
 //! The skins themselves come with the library import (the sidecar exports every skin with its
 //! files). Two more things live outside the database:
@@ -14,7 +14,8 @@ use serde::Serialize;
 
 use crate::error::Result;
 use crate::lazer;
-use crate::paths::LazerInstall;
+use crate::paths::{LazerInstall, StableInstall};
+use crate::stable_skins;
 
 /// What a skin renders like, from its lazer type (`InstantiationInfo`), mirroring
 /// `SkinInfo.CreateInstance`: no type means a legacy skin imported before types were stored, and
@@ -124,6 +125,8 @@ pub struct SkinInfo {
     creator: String,
     kind: String,
     protected: bool,
+    /// from osu!stable's Skins folder
+    stable: bool,
 }
 
 #[derive(Serialize)]
@@ -132,6 +135,8 @@ pub struct SkinList {
     skins: Vec<SkinInfo>,
     /// lazer's selected skin
     selected: Option<String>,
+    /// osu!stable's, if it's one of its own
+    stable_selected: Option<String>,
     /// file names of the built-in classic / retro textures (empty without a lazer install)
     classic: Vec<String>,
     retro: Vec<String>,
@@ -141,16 +146,26 @@ pub struct SkinList {
     argon_pro: Vec<String>,
 }
 
-pub fn list(conn: &Connection, install: Option<&LazerInstall>, cache_dir: &Path) -> Result<SkinList> {
+pub fn list(conn: &Connection, install: Option<&LazerInstall>, stable: Option<&StableInstall>, cache_dir: &Path) -> Result<SkinList> {
     let mut stmt = conn.prepare("SELECT id, name, creator, kind, protected FROM skins ORDER BY position")?;
-    let skins = stmt
+    let mut skins = stmt
         .query_map([], |r| {
-            Ok(SkinInfo { id: r.get(0)?, name: r.get(1)?, creator: r.get(2)?, kind: r.get(3)?, protected: r.get(4)? })
+            Ok(SkinInfo { id: r.get(0)?, name: r.get(1)?, creator: r.get(2)?, kind: r.get(3)?, protected: r.get(4)?, stable: false })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    let (folders, stable_selected) = stable_skins::list(stable);
+    skins.extend(folders.into_iter().map(|s| SkinInfo {
+        id: s.id,
+        name: s.name,
+        creator: String::new(),
+        kind: "legacy".into(),
+        protected: false,
+        stable: true,
+    }));
     Ok(SkinList {
         skins,
         selected: install.and_then(selected),
+        stable_selected,
         classic: builtin_names(cache_dir, "classic"),
         retro: builtin_names(cache_dir, "retro"),
         triangles: builtin_names(cache_dir, "triangles"),

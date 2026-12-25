@@ -6,7 +6,7 @@ import { displayTitle, esc, fixed, pct } from "../lib/format";
 import { addGoal, currentContext } from "../lib/goals-store";
 import { goalNow, goalValue, isReached, RULESET_LABEL, RULESETS, skillName, suggestTarget, type GoalSkill, type GoalSpec, type Ruleset } from "../lib/goals";
 import { historyNow, mapIndexOf } from "../lib/history";
-import { FEW_PLAYS, keyModes, SKILLSETS } from "../lib/skills";
+import { FEW_PLAYS, keyModes, skillsetsOf } from "../lib/skills";
 import { store } from "../lib/store";
 import { RATE_MAX, RATE_MIN, RATE_STEP } from "../player";
 import { attachSegIndicator, closeAnimated, createSelect, toast } from "../ui/controls";
@@ -129,6 +129,8 @@ export function openGoalDialog(preset: GoalPreset = {}): void {
   };
 
   function render(): void {
+    // another key mode may not have the skillset picked
+    if (skillset !== "overall" && !skillsetsOf(keys).includes(skillset)) skillset = "overall";
     kinds.querySelectorAll<HTMLElement>("[data-kind]").forEach((b) => b.classList.toggle("active", b.dataset.kind === kind));
     const now = nowOf();
     const target = typed ?? shown(suggestion(now));
@@ -139,7 +141,7 @@ export function openGoalDialog(preset: GoalPreset = {}): void {
       row.append(select(stdSkills.map((s) => ({ value: s.id, label: s.label })), stdId, (v) => (stdId = v), t("Skillset")));
     } else if (kind === "skill") {
       row.append(
-        select((["overall", ...SKILLSETS] as GoalSkill[]).map((s) => ({ value: s, label: skillName(s) })), skillset, (v) => (skillset = v), t("Skillset")),
+        select((["overall", ...skillsetsOf(keys)] as GoalSkill[]).map((s) => ({ value: s, label: skillName(s) })), skillset, (v) => (skillset = v), t("Skillset")),
         select(modes.map((k) => ({ value: String(k), label: `${k}K` })), String(keys), (v) => (keys = +v), t("Keys")),
       );
     } else if (kind === "profile") {

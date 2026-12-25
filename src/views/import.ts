@@ -11,7 +11,7 @@
    can send sets there instead: into stable's Songs folder (src-tauri/src/stable_import.rs), which
    stable imports on its next start. Choosing it asks once more each session. */
 import { api, asApiError, onImportProgress, onPlayedProgress } from "../lib/api";
-import { esc, fixed, num } from "../lib/format";
+import { esc, fixed, num, spans } from "../lib/format";
 import { readLinks } from "../lib/links";
 import { Emitter, events, refreshStatus, reloadLibrary, store } from "../lib/store";
 import type { ImportProgress, ImportStage, ImportSummary, LazerImportStatus, OsuAccount, PlayedFound } from "../lib/types";
@@ -161,6 +161,9 @@ export function importProgressText(): string | null {
   const finished = job.rows.filter((r) => FINISHED.has(r.stage)).length;
   return t("{done} of {total}", { done: num(finished), total: num(job.rows.length + queued.length) });
 }
+
+/** how far the running import is, 0 to 1 */
+export const importFraction = (): number => (job?.running ? job.rows.filter((r) => FINISHED.has(r.stage)).length / Math.max(1, job.rows.length + queued.length) : 0);
 
 /** Opens the dialog; `text` (pasted links) goes into the field and starts over a finished import. */
 export function openImport(text?: string): void {
@@ -539,7 +542,7 @@ class ImportDialog {
                 <div class="imp-cover"><img alt="" loading="lazy" decoding="async" src="${cover(s.id)}"></div>
                 <div class="imp-pl-text">
                   <div class="imp-pl-title">${esc(s.title || t("Beatmap set {id}", { id: s.id }))}</div>
-                  <div class="imp-pl-by">${esc(s.artist)}${s.creator ? ` <span>· ${esc(s.creator)}</span>` : ""}</div>
+                  <div class="imp-pl-by">${spans([esc(s.artist), esc(s.creator)])}</div>
                 </div>
                 <div class="imp-pl-plays">${s.plays ? tn(s.plays, "{n} play", "{n} plays") : s.top ? t("Top play") : t("Played")}</div>
               </div>`,
@@ -789,18 +792,18 @@ function stateText(r: Row, to: Target): string {
       return t("Finding its set");
     case "downloading":
       return r.total
-        ? t("Downloading · {done} of {total} MB", { done: mb(r.done), total: mb(r.total) })
+        ? t("Downloading, {done} of {total} MB", { done: mb(r.done), total: mb(r.total) })
         : r.done
-          ? t("Downloading · {done} MB", { done: mb(r.done) })
+          ? t("Downloading, {done} MB", { done: mb(r.done) })
           : t("Downloading");
     case "held":
-      return r.total > 2 ? t("Mirrors are busy · trying again in {time}", { time: clock(r.total) }) : t("Waiting for a free mirror");
+      return r.total > 2 ? t("Mirrors are busy, trying again in {time}", { time: clock(r.total) }) : t("Waiting for a free mirror");
     case "ready":
-      return to === "stable" ? t("Downloaded") : t("Downloaded · in line for the next import");
+      return to === "stable" ? t("Downloaded") : t("Downloaded, in line for the next import");
     case "importing":
       return to === "stable" ? t("Into osu!stable's Songs folder") : t("Importing into osu!lazer");
     case "done":
-      return to === "stable" ? t("In the Songs folder · osu!stable imports it on its next start") : t("Imported");
+      return to === "stable" ? t("In the Songs folder, osu!stable imports it on its next start") : t("Imported");
     case "skipped":
       return r.message ? fromRust(r.message) : t("Skipped");
     case "error":

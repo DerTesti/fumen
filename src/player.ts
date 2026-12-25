@@ -8,16 +8,19 @@
  * and times shown in the bar are at that rate. The other mods (lib/mods) work the same way: picked
  * once, they stay on for whatever plays.
  */
+import { clickSound, sliderSound } from "./ui/click-sounds";
 import { fileUrl, mediaFromMemory, mediaUrl, thumbUrl } from "./lib/api";
 import { displayArtist, displayTitle, duration, esc, fixed } from "./lib/format";
 import { go } from "./lib/router";
 import { Emitter, events, setPrefs, store } from "./lib/store";
 import type { Mod } from "./lib/mods";
-import type { RepeatMode } from "./lib/types";
+import type { ChartData, RepeatMode } from "./lib/types";
 import { toast } from "./ui/controls";
 import { icon } from "./ui/icons";
+import { loadChart } from "./lib/charts";
 import { leadingSilence } from "./lib/silence";
 import { setContentArt } from "./ui/theme";
+import { densityMask } from "./ui/wave";
 import { setMenu } from "./views/actions";
 import { t } from "./lib/i18n";
 
@@ -486,9 +489,25 @@ const REPEAT_TIP: Record<RepeatMode, string> = {
   one: t("Repeat: this song"),
 };
 
+// ── the song's density as the shape of the seek bars (the player's, the fullscreen one) ──
+let wave: { mask: string | null; kiai: string } = { mask: null, kiai: "" };
+const seekBars = new Set<HTMLElement>();
+const paintWave = (bar: HTMLElement): void => {
+  bar.classList.toggle("has-wave", !!wave.mask);
+  bar.style.setProperty("--wave", wave.mask ?? "none");
+  bar.querySelector(".pb-kiai")!.innerHTML = wave.kiai;
+};
+/** Keeps a seek bar in the shape of the song that's loaded; returns how to stop. */
+export function showWaveOn(bar: HTMLElement): () => void {
+  seekBars.add(bar);
+  paintWave(bar);
+  return () => seekBars.delete(bar);
+}
+
 export function mountPlayerBar(host: HTMLElement, opts: { onFullscreen: () => void }): void {
   host.innerHTML = `
     <div class="pb-seek" role="slider" aria-label="${t("Seek")}" tabindex="0">
+      <div class="pb-kiai"></div>
       <div class="pb-seek-track"><div class="pb-seek-fill"></div></div>
       <div class="pb-seek-head"></div>
       <div class="pb-seek-tip num"></div>
@@ -499,7 +518,6 @@ export function mountPlayerBar(host: HTMLElement, opts: { onFullscreen: () => vo
         <div class="pb-meta">
           <button class="pb-title" type="button"></button>
           <div class="pb-artist"></div>
-          <div class="pb-time num"><span class="pb-cur">0:00</span> / <span class="pb-dur">0:00</span><button class="pb-rate" type="button" data-tip="${t("Back to normal speed")}" hidden></button></div>
         </div>
       </div>
       <div class="pb-center">
@@ -510,6 +528,8 @@ export function mountPlayerBar(host: HTMLElement, opts: { onFullscreen: () => vo
         <button class="pb-btn pb-repeat" type="button" aria-label="${t("Repeat")}"></button>
       </div>
       <div class="pb-right">
+        <button class="pb-rate num" type="button" data-tip="${t("Back to normal speed")}" hidden></button>
+        <div class="pb-time num"><span class="pb-cur">0:00</span><span class="pb-dur">0:00</span></div>
         ${volumeHtml()}
         <button class="pb-btn pb-full" type="button" data-tip="${t("Fullscreen")}" aria-label="${t("Fullscreen")}">${icon("fullscreen")}</button>
         <button class="pb-btn pb-more" type="button" data-tip="${t("More")}" aria-label="${t("More")}">${icon("more-vert")}</button>
@@ -535,9 +555,37 @@ export function mountPlayerBar(host: HTMLElement, opts: { onFullscreen: () => vo
 
   bindVolume($<HTMLButtonElement>(".pb-mute"), $<HTMLDivElement>(".pb-vol"));
 
+  // ── the song's density as the seek bar's shape, the kiai sections marked under it ──
+  let chart: ChartData | null = null;
+  const renderWave = () => {
+    const total = Number.isFinite(a.duration) && a.duration > 0 ? a.duration * 1000 : 0;
+    const mask = chart && total ? densityMask(chart, total) : null;
+    const kiai = mask ? chart!.kiai : [];
+    let html = "";
+    for (let i = 0; i + 1 < kiai.length; i += 2) html += `<i style="left:${((kiai[i] / total) * 100).toFixed(2)}%;width:${(((kiai[i + 1] - kiai[i]) / total) * 100).toFixed(2)}%"></i>`;
+    wave = { mask, kiai: html };
+    seekBars.forEach(paintWave);
+  };
+  showWaveOn(seek);
+  const loadWave = (np: NowPlaying | null) => {
+    chart = null;
+    renderWave();
+    const id = np && store.snap?.maps[np.map]?.id;
+    if (!id) return;
+    loadChart(id).then(
+      (d) => {
+        if (player.now !== np) return;
+        chart = d;
+        renderWave();
+      },
+      () => {}, // a plain bar then
+    );
+  };
+
   // ── track ──
   const renderTrack = (np: NowPlaying | null) => {
     document.body.classList.toggle("has-player", !!np);
+    loadWave(np);
     if (!np || !store.snap) {
       setContentArtFromPlayer(null);
       updateMediaSession(null);
@@ -551,7 +599,7 @@ export function mountPlayerBar(host: HTMLElement, opts: { onFullscreen: () => vo
     artist.innerHTML = `${esc(displayArtist(set, unicode))}${map ? `<span class="pb-diff">${esc(map.version)}</span>` : ""}`;
     img.classList.remove("img-missing");
     if (np.bg) {
-      img.src = thumbUrl(np.bg, 160);
+      img.src = thumbUrl(np.bg, 360);
       img.onerror = () => img.classList.add("img-missing");
     } else {
       img.removeAttribute("src");
@@ -605,7 +653,10 @@ export function mountPlayerBar(host: HTMLElement, opts: { onFullscreen: () => vo
   a.addEventListener("timeupdate", () => {
     if (!seeking) renderTime();
   });
-  a.addEventListener("durationchange", renderTime);
+  a.addEventListener("durationchange", () => {
+    renderTime();
+    renderWave();
+  });
   events.on("prefs", (p) => {
     if ("unicode" in p && player.now) renderTrack(player.now);
   });
@@ -701,8 +752,14 @@ export function bindVolume(mute: HTMLButtonElement, vol: HTMLElement): void {
     mute.innerHTML = icon(v === 0 ? "volume-off" : v < 0.45 ? "volume-low" : "volume");
     mute.dataset.tip = v === 0 ? t("Unmute") : t("Mute");
   };
-  const set = (v: number) => {
+  const set = (v: number, sound?: "osd-on" | "osd-off") => {
+    const was = store.prefs.volume;
     player.setVolume(v);
+    // as it's shown, in whole percent
+    const now = Math.round(store.prefs.volume * 100);
+    if (sound) clickSound(sound);
+    // (lazer's volume goes up by half of what its sliders do)
+    else if (now !== Math.round(was * 100)) sliderSound(now / 100, undefined, 0.1);
     if (store.prefs.volume > 0) lastVolume = store.prefs.volume;
   };
   render();
@@ -722,7 +779,7 @@ export function bindVolume(mute: HTMLButtonElement, vol: HTMLElement): void {
       set(store.prefs.volume + ((e as WheelEvent).deltaY < 0 ? 0.05 : -0.05));
     }, { passive: false });
   }
-  mute.addEventListener("click", () => set(store.prefs.volume > 0 ? 0 : lastVolume));
+  mute.addEventListener("click", () => (store.prefs.volume > 0 ? set(0, "osd-off") : set(lastVolume, "osd-on")));
 }
 
 /** Click or drag along a horizontal track; reports the fraction (0–1). */
@@ -779,8 +836,8 @@ function openCurrent(): void {
   go({ name: "set", id: store.snap.sets[np.set].id });
 }
 
-/** The set page owns the ambient while open; otherwise the playing track does, and with nothing
- * playing the set home shows first (so "from artwork" has artwork from the start). */
+/** Whose cover the colour "from the artwork" comes from: the open map's page, else the playing
+ * track, and with nothing playing the set home shows first. */
 let pageArt: string | null | undefined;
 let playerArt: string | null = null;
 let restingArt: string | null = null;

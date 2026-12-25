@@ -37,6 +37,8 @@ export function launchHtml(): string {
 let starting = false;
 /** which osu! runs, as last checked */
 let running = { lazer: false, stable: false };
+/** Whether osu! is open, as last checked. */
+export const osuOpen = (): boolean => running.lazer || running.stable;
 /** the one the button is closing, until it's gone or the wait is over */
 let sideClosing: Client | null = null;
 let sideRoot: HTMLElement | null = null;

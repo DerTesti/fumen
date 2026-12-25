@@ -13,7 +13,7 @@
  */
 import { api, asApiError } from "../lib/api";
 import { hitsounds } from "../lib/hitsounds";
-import { date, fixed, num, pct } from "../lib/format";
+import { date, esc, fixed, num, pct, spans } from "../lib/format";
 import { maniaWindows, ManiaReplay, MISS, playedNotes, unreplayed } from "../lib/replay";
 import { CatchReplay, catchUnreplayed } from "../lib/catch-replay";
 import { OsuReplay, osuOd, osuUnreplayed } from "../lib/osu-replay";
@@ -84,7 +84,7 @@ export class ReplayPanel {
       <div class="fs-setting fs-replay-set" hidden>
         <span class="fs-k">${t("Played by")}</span>
         <button class="fs-skin fs-replay-pick" type="button" aria-label="${t("Who plays it")}"><span class="fs-replay-name">Autoplay</span>${icon("chevron-down")}</button>
-        <span class="fs-replay-sub"></span>
+        <span class="fs-replay-sub facts num"></span>
       </div>`;
   }
 
@@ -197,7 +197,7 @@ export class ReplayPanel {
     for (const e of list) {
       const mods = e.mods.filter((m) => m !== "CL");
       entries.push({
-        label: `${e.user ?? t("Someone")} · ${e.accuracy !== undefined ? pct(e.accuracy) : "–"}${mods.length ? ` · ${mods.join("")}` : ""}${e.id.startsWith("cloud:") ? ` · ${t("from the cloud")}` : ""}`,
+        label: `${e.user ?? t("Someone")}, ${e.accuracy !== undefined ? pct(e.accuracy) : "–"}${mods.length ? ` ${mods.join("")}` : ""}${e.id.startsWith("cloud:") ? `, ${t("from the cloud")}` : ""}`,
         hint: e.date ? date(e.date) : undefined,
         checked: this.playing?.entry.id === e.id,
         radio: "replay",
@@ -220,8 +220,8 @@ export class ReplayPanel {
       const mods = o.mods.filter((m) => m !== "CL");
       const e: Entry = { ...o, id: `osu:${o.id}`, online: true, scoreId: o.id };
       entries.push({
-        label: `${pct(o.accuracy)}${mods.length ? ` · ${mods.join("")}` : ""} · ${num(o.score)}`,
-        hint: o.hasReplay ? (o.cached ? date(o.date) : `${date(o.date)} · ${t("download")}`) : t("no replay on osu!"),
+        label: `${pct(o.accuracy)}${mods.length ? ` ${mods.join("")}` : ""}, ${num(o.score)}`,
+        hint: o.hasReplay ? (o.cached ? date(o.date) : `${date(o.date)}, ${t("download")}`) : t("no replay on osu!"),
         checked: this.playing?.entry.id === e.id,
         radio: "replay",
         disabled: !o.hasReplay || this.blocked(o.mods),
@@ -358,7 +358,7 @@ export class ReplayPanel {
     if (p) {
       const e = p.entry;
       const mods = e.mods.filter((m) => m !== "CL");
-      sub.textContent = [e.accuracy !== undefined ? pct(e.accuracy) : "", mods.join(""), e.date ? date(e.date) : ""].filter(Boolean).join(" · ");
+      sub.innerHTML = spans([e.accuracy !== undefined ? pct(e.accuracy) : "", esc(mods.join("")), e.date ? date(e.date) : ""]);
     } else sub.textContent = this.list === null ? "" : this.list.length ? tn(this.list.length, "{n} replay in lazer", "{n} replays in lazer") : t("no replays in lazer");
     el.querySelector<HTMLElement>(".fs-replay")!.hidden = !this.replay;
     el.querySelector<HTMLElement>(".fs-live")!.classList.toggle("has-replay", !!this.replay);

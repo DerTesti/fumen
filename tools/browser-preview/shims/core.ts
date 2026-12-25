@@ -47,6 +47,13 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {},
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
       return next as T;
     }
+    case "set_online": {
+      const next = { ...settings(), online: args.on, termsAsked: true };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+      return next as T;
+    }
+    case "check_block":
+      return null as T;
     case "inspect_lazer_path":
       return install as T;
     case "library_status":
@@ -218,6 +225,19 @@ export async function invoke<T>(cmd: string, args: Record<string, unknown> = {},
       localStorage.setItem("fumen-preview-scanned", "1");
       return { sets: 4505, maps: 21756, scores: 1430, collections: 5 } as T;
     }
+    // a made-up page to attach; sent feedback is only written down here
+    case "page_picture": {
+      const c = document.createElement("canvas");
+      c.width = 1600;
+      c.height = 900;
+      const x = c.getContext("2d")!;
+      x.fillStyle = "#ff66ab";
+      x.fillRect(0, 0, 1600, 900);
+      return (await (await new Promise<Blob | null>((r) => c.toBlob(r)))!.arrayBuffer()) as T;
+    }
+    case "send_feedback":
+      (window as { sentFeedback?: unknown }).sentFeedback = args.feedback;
+      return undefined as T;
     case "osu_account":
     case "osu_refresh_account":
       return JSON.parse(localStorage.getItem("fumen-preview-osu") ?? "null") as T;

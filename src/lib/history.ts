@@ -179,13 +179,13 @@ export function playWhen(ms: number): string {
 
 /** Tooltip for when a play was: the time, and where Fumen knows it from. */
 export function playWhenTip(p: Play): string {
-  const where = p.source === "osu" ? ` · ${t("from osu!")}` : p.source === "lazer" ? ` · ${t("this computer only")}` : "";
-  const client = p.stable ? " · osu!stable" : "";
+  const where = p.source === "osu" ? `, ${t("from osu!")}` : p.source === "lazer" ? `, ${t("this computer only")}` : "";
+  const client = p.stable ? ", osu!stable" : "";
   return esc(`${dtf.format(new Date(p.date))}${client}${where}`);
 }
 
 /** Tooltip for a play's grade: score, combo and judgements. */
 export function playScoreTip(p: Play): string {
   const hits = hitsText(p);
-  return esc([t("{n} score", { n: num(p.score) }), t("{n}x combo", { n: num(p.combo) }), hits].filter(Boolean).join(" · "));
+  return esc([t("{n} score", { n: num(p.score) }), t("{n}x combo", { n: num(p.combo) }), hits].filter(Boolean).join(", "));
 }

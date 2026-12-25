@@ -1,6 +1,7 @@
 /* goals-store.ts — the player's goals: loaded once, saved through Fumen (src-tauri/src/goals.rs),
  * and checked whenever the plays or the library change. A goal that's been reached is marked with
  * the time and stays done, whatever happens to the numbers after. */
+import { noteSound } from "../ui/click-sounds";
 import { api, asApiError } from "./api";
 import { goalContext, goalNow, goalTarget, goalTitle, isReached, isRetired, STD_SKILL_CURVE_SCALE, type Goal, type GoalContext, type GoalSpec } from "./goals";
 import { historyEvents, historyNow, loadHistory, mapIndexOf } from "./history";
@@ -71,6 +72,7 @@ function check(): void {
   const now = Date.now();
   goals = goals.map((g) => (reached.includes(g) ? { ...g, done: now } : g));
   changed();
+  noteSound("notification-mention");
   for (const g of goals.filter((g) => g.done === now)) {
     toast(t("Goal reached: {goal}, {target}", { goal: goalTitle(g), target: goalTarget(g) }), { kind: "success", timeout: 8000 });
     api.putGoal(g).catch((e) => console.warn("[goals] save", asApiError(e).message));

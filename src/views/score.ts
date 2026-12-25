@@ -15,11 +15,13 @@ import { bestPerChart, chartKey, isLeftOut, keysOf, looksOverrated, SKILLSETS, s
 import { countAgain, leaveOut, leftOutNow } from "../lib/skills-left-out";
 import { chartMods, type Mod } from "../lib/mods";
 import { back, canGoBack, go } from "../lib/router";
+import { MISS, type Judgement } from "../lib/replay";
 import { judge, rateHint, review, type LossStretch, type Review } from "../lib/score-review";
 import { events, store } from "../lib/store";
 import type { ChartData, LivePlay, MapRow } from "../lib/types";
 import { claimContentArt } from "../player";
 import { icon } from "../ui/icons";
+import { playParts, resultHero, partsEdge, type Part } from "../ui/result";
 import { toast } from "../ui/controls";
 import { collectionPicker, openSet } from "./actions";
 import { pulseSection } from "./pulse";
@@ -27,25 +29,9 @@ import type { Attempt } from "../lib/attempts";
 import { practiceChart, watchPlay } from "./fullscreen";
 import { t, tn } from "../lib/i18n";
 
-const NAMES: Record<string, string> = {
-  perfect: "Perfect", great: "Great", good: "Good", ok: "Ok", meh: "Meh", miss: "Miss",
-  large_tick_hit: "Drops", small_tick_hit: "Droplets", slider_tail_hit: "Slider ends",
-};
-/** OsuColour.ForHitResult */
-const COLOURS: Record<string, string> = {
-  perfect: "#99eeff", great: "#66ccff", good: "#b3d944", ok: "#88b300", meh: "#ffcc22", miss: "#ed1121",
-  large_tick_hit: "#66ccff", small_tick_hit: "#88b300", slider_tail_hit: "#66ccff",
-};
 /** the results as lib/replay numbers them */
 const JUDGED_NAMES = ["Perfect", "Great", "Good", "Ok", "Meh", "Miss"];
 const JUDGED_COLOURS = ["#99eeff", "#66ccff", "#b3d944", "#88b300", "#ffcc22", "#ed1121"];
-/** the judgements shown, in order, per ruleset */
-const SHOWN: Record<number, string[]> = {
-  0: ["great", "ok", "meh", "miss"],
-  1: ["great", "ok", "miss"],
-  2: ["great", "large_tick_hit", "small_tick_hit", "miss"],
-  3: ["perfect", "great", "good", "ok", "meh", "miss"],
-};
 /** a mean hit error worth mentioning, real ms */
 const LEAN = 5;
 /** tries counted for the "Your tries" button at most */
@@ -63,6 +49,8 @@ export class ScoreView {
   private tries = 0;
   /** this pass as a try (lib/attempts), for the pulse during it */
   private attempt: Attempt | null = null;
+  /** the play whose top is on the page: it stays (its ring runs once) while the rest fills in */
+  private topOf: string | null = null;
   private job = 0;
   private offHistory: () => void;
   private offPrefs: () => void;
@@ -151,47 +139,35 @@ export class ScoreView {
     const best = isBest(p);
     const delta = p.bestBefore === null ? null : p.accuracy - p.bestBefore;
     const mods = playMods(p);
-    const kicker = [t("Just played"), relativeTime(p.date)].join(" · ");
-    this.el.innerHTML = `
-      <div class="set-hero score-hero">
-        <div class="set-hero-art${set?.bg ? "" : " img-missing"}">${set?.bg ? `<img src="${thumbUrl(set.bg, 1280)}" alt="" decoding="async" />` : ""}</div>
-        <div class="set-hero-scrim"></div>
-        ${canGoBack() ? `<button class="icon-btn set-back on-image score-back" type="button" data-tip="${t("Back")}" aria-label="${t("Back")}">${icon("arrow-left")}</button>` : ""}
-        <div class="set-hero-text score-hero-text">
-          <div class="label-caps set-kicker">${esc(kicker)}</div>
-          <h1 class="set-title score-title">${esc(p.title ?? t("A difficulty that isn't in the library"))}</h1>
-          <div class="set-artist">${esc([p.artist, p.version ? `[${p.version}]` : ""].filter(Boolean).join(" "))}</div>
-          <div class="meta-line set-meta">
-            ${p.stars !== null ? srChip(p.stars) : ""}
-            ${mods ? `<span>${esc(mods)}</span>` : ""}
-            ${p.length ? `<span class="num">${duration(p.length / (p.rate ?? 1))}</span>` : ""}
-          </div>
-        </div>
-        <div class="score-result">
-          <div class="score-grade" style="--c:${g.color}">${g.label}</div>
-          <div class="score-acc">
-            <b class="num">${pct(p.accuracy)}</b>
-            <span class="score-delta num${best ? " up" : ""}">${
-              delta === null ? t("First pass") : best ? t("New best, +{d}", { d: pct(delta) }) : t("{d} to your best", { d: pct(-delta) })
-            }</span>
-          </div>
-        </div>
-      </div>
-      <div class="set-body score-body">
-        <div class="score-line">
-          <div class="score-counts">${this.counts(p)}</div>
-          <div class="score-facts num">
-            <span><i>${t("Combo")}</i><b>${num(p.combo)}x</b></span>
-            <span><i>${t("Score")}</i><b>${num(p.score)}</b></span>
-          </div>
-        </div>
-        <section class="section score-skills" hidden></section>
-        ${this.actions(map)}
-        ${this.lossSection(map)}
-        ${this.timingSection()}
-        ${pulseSection(this.attempt?.heart, this.data, this.attempt?.rate)}
-        ${this.sessionSection()}
-      </div>`;
+    if (this.topOf !== p.id) {
+      this.topOf = p.id;
+      this.el.innerHTML = `${resultHero({
+        art: set?.bg ? thumbUrl(set.bg, 1280) : null,
+        back: canGoBack(),
+        kicker: `${t("Just played")}, ${relativeTime(p.date)}`,
+        title: p.title ?? t("A difficulty that isn't in the library"),
+        line: [p.artist, p.version ? `[${p.version}]` : ""].filter(Boolean).join(" "),
+        meta: `
+          ${p.stars !== null ? srChip(p.stars) : ""}
+          ${mods ? `<b>${esc(mods)}</b>` : ""}
+          ${p.length ? `<span class="num">${duration(p.length / (p.rate ?? 1))}</span>` : ""}`,
+        ring: { value: p.accuracy, label: g.label, color: g.color, mode: p.mode },
+        figures: [
+          { v: pct(p.accuracy), k: delta === null ? t("First pass") : best ? t("New best, +{d}", { d: pct(delta) }) : t("{d} to your best", { d: pct(-delta) }), up: best },
+          { v: `${num(p.combo)}x`, k: t("Combo") },
+          { v: num(p.score), k: t("Score") },
+        ],
+      })}<div class="res-body"></div>`;
+    }
+    const timing = this.timingSection();
+    const session = this.sessionSection();
+    this.el.querySelector(".res-body")!.innerHTML = `
+      ${partsEdge(this.counts(p))}
+      ${this.actions(map)}
+      <section class="section score-skills" hidden></section>
+      ${this.lossSection(map)}
+      ${pulseSection(this.attempt?.heart, this.data, this.attempt?.rate)}
+      <div class="res-cols${timing && session ? "" : " one"}">${timing}${session}</div>`;
     claimContentArt(set?.bg ? thumbUrl(set.bg, 640) : null);
     this.fillSkills();
   }
@@ -247,18 +223,18 @@ export class ScoreView {
         </div>`;
       return;
     }
-    const before = skills(bestPerChart(h.plays, mapIndexOf, snap.maps, keys, { until: mine.date - 1, leftOut }));
-    const after = skills(bestPerChart(h.plays, mapIndexOf, snap.maps, keys, { until: mine.date, leftOut }));
+    const before = skills(bestPerChart(h.plays, mapIndexOf, snap.maps, keys, { until: mine.date - 1, leftOut }), keys);
+    const after = skills(bestPerChart(h.plays, mapIndexOf, snap.maps, keys, { until: mine.date, leftOut }), keys);
     // the skillset where the pass stands out most from the skill, if it looks overrated anywhere
     let oddAt: { k: number; by: number } | null = null;
-    for (let k = 0; k < SKILLSETS.length; k++) {
+    for (let k = 0; k < after.skills.length; k++) {
       const v = mine.ssr[k + 1] ?? 0;
       const skill = after.skills[k].value;
       if (skill && looksOverrated(v, skill, after.plays) && (!oddAt || v / skill > oddAt.by)) oddAt = { k, by: v / skill };
     }
     const lines: { key: GoalSkill; was: number | null; now: number | null }[] = [
       { key: "overall", was: before.overall, now: after.overall },
-      ...SKILLSETS.map((s, k) => ({ key: s as GoalSkill, was: before.skills[k].value, now: after.skills[k].value })),
+      ...after.skills.map((s, k) => ({ key: s.skillset as GoalSkill, was: before.skills[k].value, now: s.value })),
     ];
     const up = lines.filter((l) => l.now !== null && l.now - (l.was ?? 0) >= 0.005);
     const worth = t("This pass is worth {value} overall, at {wife} as Etterna counts it.", { value: fixed(mine.ssr[0], 2), wife: pct(mine.wife) });
@@ -292,18 +268,12 @@ export class ScoreView {
   }
 
   /** The judgements as lazer counted them (or as judged here, for a replay without lazer's counts). */
-  private counts(p: LivePlay): string {
-    const shown = SHOWN[p.mode] ?? SHOWN[3];
+  private counts(p: LivePlay): Part[] {
     const r = this.rv?.replay;
     if (r && !Object.values(p.statistics).some((n) => n > 0)) {
-      return r.results
-        .map((i) => `<span class="score-count" style="--c:${JUDGED_COLOURS[i]}"><i>${("names" in r ? r.names[i] : undefined) ?? JUDGED_NAMES[i]}</i><b class="num">${num(this.rv!.counts[i])}</b></span>`)
-        .join("");
+      return r.results.map((i) => ({ label: ("names" in r ? r.names[i] : undefined) ?? JUDGED_NAMES[i], n: this.rv!.counts[i], color: JUDGED_COLOURS[i] }));
     }
-    return shown
-      .filter((k) => k === "miss" || (p.maximumStatistics[k] ?? 0) > 0 || (p.statistics[k] ?? 0) > 0)
-      .map((k) => `<span class="score-count" style="--c:${COLOURS[k]}"><i>${NAMES[k]}</i><b class="num">${num(p.statistics[k] ?? 0)}</b></span>`)
-      .join("");
+    return playParts(p);
   }
 
   private actions(map: MapRow | null): string {
@@ -331,7 +301,8 @@ export class ScoreView {
     const total = d.analysis.end + 1000;
     const x = (ms: number) => ((ms / total) * 100).toFixed(3);
     const peak = Math.max(1, ...d.analysis.density);
-    const bars = d.analysis.density.map((v, i) => `<i style="left:${x(d.analysis.start + i * 1000)}%;height:${((v / peak) * 100).toFixed(1)}%"></i>`).join("");
+    const w = ((1000 / total) * 100).toFixed(4);
+    const bars = d.analysis.density.map((v, i) => (v ? `<i style="left:${x(d.analysis.start + i * 1000)}%;height:${((v / peak) * 100).toFixed(1)}%"></i>` : "")).join("");
     const most = Math.max(1e-9, ...rv.loss);
     const lost = rv.loss.map((v, i) => (v > 0 ? `<i style="left:${x(i * 1000)}%;height:${Math.max(6, (v / most) * 100).toFixed(1)}%"></i>` : "")).join("");
     const marks = rv.misses.map((m) => `<b style="left:${x(m)}%"></b>`).join("");
@@ -342,7 +313,7 @@ export class ScoreView {
     return `
       <section class="section">
         <h2 class="section-title">${t("Where the accuracy went")}</h2>
-        <div class="score-graph" aria-label="${t("Notes per second, with the accuracy lost in each second")}">
+        <div class="score-graph" style="--w:${w}%" aria-label="${t("Notes per second, with the accuracy lost in each second")}">
           <div class="score-density">${bars}</div>
           <div class="score-lost">${lost}</div>
           <div class="score-misses">${marks}</div>
@@ -359,13 +330,13 @@ export class ScoreView {
       s.slips ? tn(s.slips, "{n} below the best result", "{n} below the best result") : "",
     ].filter(Boolean);
     return `
-      <div class="score-stretch">
+      <div class="score-stretch plate">
         <span class="score-stretch-n num">${i + 1}</span>
         <span class="score-stretch-when num">${duration(s.start)}–${duration(s.end)}</span>
         <span class="score-stretch-what">${esc(s.pattern ?? "")}</span>
-        <span class="score-stretch-how">${parts.join(" · ")}</span>
+        <span class="score-stretch-how">${parts.map((x) => `<span>${x}</span>`).join("")}</span>
         <span class="score-stretch-loss num">−${pct(s.loss)}</span>
-        <button class="btn btn-ghost btn-sm score-practice" type="button" data-a="${s.start}" data-b="${s.end}">${icon("repeat")}<span>${t("Practise")}</span></button>
+        <button class="btn btn-sm score-practice" type="button" data-a="${s.start}" data-b="${s.end}">${icon("repeat")}<span>${t("Practise")}</span></button>
       </div>`;
   }
 
@@ -373,22 +344,40 @@ export class ScoreView {
     const tm = this.rv?.timing;
     if (!tm) return "";
     const lean = Math.abs(tm.mean) >= LEAN;
-    const early = tm.early / Math.max(1, tm.early + tm.late);
     const words = tm.mean >= 0 ? t("{ms} ms late on average", { ms: fixed(tm.mean, 1) }) : t("{ms} ms early on average", { ms: fixed(-tm.mean, 1) });
     return `
       <section class="section">
         <h2 class="section-title">${t("Timing")}</h2>
-        <div class="score-timing">
-          <div class="score-stat"><i>${t("Average")}</i><b class="num">${words}</b></div>
-          <div class="score-stat" data-tip="${t("How much the hits spread: 10 × their standard deviation, in ms. Lower is steadier.")}"><i>${t("Unstable rate")}</i><b class="num">${fixed(tm.ur, 1)}</b></div>
-          <div class="score-stat score-lean">
-            <i>${t("Early / late")}</i>
-            <div class="score-lean-bar"><span style="width:${(early * 100).toFixed(1)}%"></span></div>
-            <span class="num score-lean-n">${num(tm.early)} / ${num(tm.late)}</span>
-          </div>
-        </div>
+        ${this.spread(tm.mean)}
+        <dl class="score-timing">
+          <div><dd class="num">${words}</dd></div>
+          <div data-tip="${t("How much the hits spread: 10 × their standard deviation, in ms. Lower is steadier.")}"><dt>${t("Unstable rate")}</dt><dd class="num">${fixed(tm.ur, 1)}</dd></div>
+          <div><dt>${t("Early / late")}</dt><dd class="num">${num(tm.early)} / ${num(tm.late)}</dd></div>
+        </dl>
         ${lean ? `<p class="chart-note">${t("If this stays the same over a few plays, an offset of {ms} ms in osu!lazer could help.", { ms: `${tm.mean > 0 ? "−" : "+"}${Math.round(Math.abs(tm.mean))}` })}</p>` : ""}
       </section>`;
+  }
+
+  /** The hits by how early or late they were, in the colours of what they gave. */
+  private spread(mean: number): string {
+    const rate = this.play?.rate ?? 1;
+    const hits = (this.rv!.replay.judgements as readonly Judgement[]).filter((j) => !j.tail && j.result !== MISS && Number.isFinite(j.offset));
+    const reach = Math.min(200, Math.max(20, ...hits.map((j) => Math.abs(j.offset / rate))));
+    const step = Math.max(1, Math.ceil(reach / 24));
+    const half = Math.ceil(reach / step);
+    const bins = Array.from({ length: half * 2 + 1 }, () => [0, 0, 0, 0, 0, 0]);
+    for (const j of hits) {
+      const i = Math.round(j.offset / rate / step) + half;
+      if (i >= 0 && i < bins.length) bins[i][j.result]++;
+    }
+    const top = Math.max(1, ...bins.map((b) => b.reduce((a, n) => a + n, 0)));
+    const x = (ms: number) => ((ms / step + half + 0.5) / bins.length) * 100;
+    return `
+      <div class="score-hits" aria-label="${t("Early / late")}">
+        ${bins.map((b) => `<span>${b.map((n, r) => (n ? `<i style="height:${((n / top) * 100).toFixed(2)}%;--c:${JUDGED_COLOURS[r]}"></i>` : "")).join("")}</span>`).join("")}
+        <b class="score-hits-mean" style="left:${x(mean).toFixed(2)}%"></b>
+      </div>
+      <div class="score-graph-axis num"><span>−${half * step} ms</span><span>0</span><span>+${half * step} ms</span></div>`;
   }
 
   private sessionSection(): string {
@@ -399,13 +388,13 @@ export class ScoreView {
         <div class="score-session">${this.session
           .map((p) => {
             const g = rankInfo(rankNumber(p.rank));
+            const bg = p.set ? store.snap?.sets.find((s) => s.id === p.set)?.bg : undefined;
             return `
-              <button class="score-session-row${p.id === this.id ? " on" : ""}" type="button" data-id="${esc(p.id)}">
+              <button class="score-session-row plate${p.id === this.id ? " on" : ""}" type="button" data-id="${esc(p.id)}">
+                <span class="thumb">${bg ? `<img src="${thumbUrl(bg, 160)}" alt="" loading="lazy" decoding="async" />` : ""}</span>
                 <span class="grade" style="--c:${g.color}">${g.label}</span>
-                <span class="score-session-title">${esc(p.title ?? p.md5)} <i>${esc(p.version ?? "")}</i></span>
-                <span class="num">${pct(p.accuracy)}</span>
-                <span class="score-session-best">${isBest(p) ? t("best") : ""}</span>
-                <span class="num score-session-when">${relativeTime(p.date)}</span>
+                <span class="score-session-title"><b>${esc(p.title ?? p.md5)}</b><span>${esc(p.version ?? "")}</span></span>
+                <span class="score-session-acc num"><b>${pct(p.accuracy)}</b><span${isBest(p) ? ' class="up"' : ""}>${isBest(p) ? t("best") : relativeTime(p.date)}</span></span>
               </button>`;
           })
           .join("")}</div>
@@ -416,7 +405,7 @@ export class ScoreView {
     const p = this.play;
     if (!p) return;
     const mi = this.mapIdx();
-    if (target.closest(".score-back")) return back();
+    if (target.closest(".res-back")) return back();
     const row = target.closest<HTMLElement>(".score-session-row");
     if (row?.dataset.id && row.dataset.id !== this.id) return go({ name: "score", id: row.dataset.id }, { replace: true });
     if (target.closest(".score-tries")) return go({ name: "tries", md5: p.md5 });

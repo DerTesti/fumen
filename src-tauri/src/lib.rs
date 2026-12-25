@@ -13,6 +13,7 @@ mod collections;
 mod db;
 mod downloads;
 mod error;
+mod feedback;
 mod goals;
 mod hitsounds;
 mod keys;
@@ -51,6 +52,7 @@ mod settings;
 mod skins;
 mod stable;
 mod stable_import;
+mod stable_skins;
 mod stars;
 mod taiko;
 #[cfg(test)]
@@ -1196,6 +1198,23 @@ async fn check_block(app: AppHandle, ask: bool) -> Result<Option<online::Block>>
             return Ok(online::noted(&dir).filter(|b| b.scope == "full"));
         }
         online::check(&dir, &osu_auth::Endpoints::default().site, on)
+    })
+    .await
+    .map_err(|e| Error::known("internal", e.to_string()))?
+}
+
+/// A picture of what Fumen shows right now, as a PNG: for feedback, when it's asked for there.
+#[tauri::command]
+async fn page_picture(window: tauri::WebviewWindow) -> Result<tauri::ipc::Response> {
+    feedback::picture(&window).await.map(tauri::ipc::Response::new)
+}
+
+/// Sends feedback to Fumen's maker (feedback.rs).
+#[tauri::command]
+async fn send_feedback(app: AppHandle, feedback: feedback::Feedback) -> Result<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        online::ensure()?;
+        feedback::send(&app.state::<AppState>().data_dir, &osu_auth::Endpoints::default().site, &feedback)
     })
     .await
     .map_err(|e| Error::known("internal", e.to_string()))?
@@ -2520,7 +2539,7 @@ fn run_import(app: &AppHandle, state: &AppState, links: &[String], into_stable: 
     Ok(summary)
 }
 
-/// lazer's skins (without their files), the selected one and the built-in textures at hand.
+/// lazer's and osu!stable's skins (without their files), the selected ones and the built-in textures at hand.
 #[tauri::command]
 async fn get_skins(app: AppHandle) -> Result<skins::SkinList> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -2529,17 +2548,23 @@ async fn get_skins(app: AppHandle) -> Result<skins::SkinList> {
         if let Err(e) = skins::refresh_builtin(state.cache_dir()) {
             eprintln!("[skins] built-in textures: {e}");
         }
-        let install = state.install();
+        let (install, stable) = (state.install(), state.stable_install());
         let conn = state.db();
-        skins::list(&conn, install.as_ref(), state.cache_dir())
+        skins::list(&conn, install.as_ref(), stable.as_ref(), state.cache_dir())
     })
     .await
     .map_err(|e| Error::known("internal", e.to_string()))?
 }
 
-/// One skin's files as raw JSON: `[[filename, sha256], …]`.
-#[tauri::command]
+/// One skin's files as raw JSON: `[[filename, sha256], …]`, for osu!stable's skins
+/// `[[filename, address under fumen://localhost/], …]`.
+#[tauri::command(async)]
 fn get_skin_files(state: State<'_, AppState>, id: String) -> Result<tauri::ipc::Response> {
+    if stable_skins::is_stable(&id) {
+        let files = stable_skins::files(&id)
+            .ok_or_else(|| Error::known("skin-missing", "This skin isn't in osu!stable's Skins folder anymore."))?;
+        return Ok(tauri::ipc::Response::new(serde_json::to_vec(&files)?));
+    }
     let files = skins::files(&state.db(), &id)?
         .ok_or_else(|| Error::known("skin-missing", "This skin isn't in lazer anymore."))?;
     Ok(tauri::ipc::Response::new(files.into_bytes()))
@@ -2787,6 +2812,8 @@ pub fn run() {
             save_file,
             set_online,
             check_block,
+            page_picture,
+            send_feedback,
             noted_block,
             copy_lazer_collection,
             rename_collection,

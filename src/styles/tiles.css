@@ -1,0 +1,133 @@
+/* ===========================================================================
+   A beatmap set as a tile (ui/set-tile.ts): slanted, everything on it upright.
+
+   --th is its height. What stands on the tile is placed in the slanted box and
+   leans back on its own (--unshear), so it follows the slanted edge.
+   =========================================================================== */
+
+.card { --th: 158px; position: relative; min-width: 0; }
+.card:focus-visible { outline: none; }
+
+.tl {
+  /* the tile's own colour, which the cover runs out into */
+  --tp: var(--bg-elevated);
+  position: relative;
+  height: var(--th);
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--band) var(--triangles) 50% 0 / 420px 236px;
+  transform: skewX(var(--shear));
+  transition: box-shadow .12s linear, translate .35s var(--ease-out), scale .5s var(--ease-bounce);
+}
+.tl-art {
+  position: absolute;
+  top: 0;
+  left: calc(var(--th) * -.11);
+  width: calc(100% + var(--th) * .22);
+  height: 78%;
+  object-fit: cover;
+  transform: skewX(var(--unshear));
+  opacity: 0;
+  transition: opacity .2s linear, transform .5s var(--ease-out);
+}
+.tl-art.loaded { opacity: 1; }
+.tl::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--tp) 26%, color-mix(in srgb, var(--tp) 86%, transparent) 38%, color-mix(in srgb, var(--tp) 34%, transparent) 54%, transparent 72%);
+  pointer-events: none;
+}
+.tl > :not(.tl-art, .tl-slices) { z-index: 1; }
+
+/* several covers side by side (a collection, a pool) */
+.tl-slices { position: absolute; inset: 0 0 22%; display: flex; gap: 3px; }
+.tl-slices > span { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.tl-slices img { position: absolute; top: 0; left: -14px; width: calc(100% + 28px); height: 100%; object-fit: cover; transform: skewX(var(--unshear)); opacity: 0; transition: opacity .2s linear; }
+.tl-slices img.loaded { opacity: 1; }
+
+/* ---------- Words ---------- */
+.tl-text {
+  position: absolute;
+  left: 15px;
+  right: 16px;
+  bottom: 13px;
+  display: flex;
+  flex-direction: column;
+  transform: skewX(var(--unshear));
+  transition: transform .3s var(--ease-out);
+}
+.tl:has(.tl-grade) .tl-text { right: 46px; }
+.tl-text > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-text > b { font-size: var(--fs-14); font-weight: 900; line-height: 1.25; color: var(--t1); }
+.tl-text > span { font-size: var(--fs-12); font-weight: 700; line-height: 1.3; color: var(--t2); }
+.tl-more { display: flex; gap: 10px; height: 0; font-size: var(--fs-11); font-weight: 700; line-height: 18px; color: var(--accent-ink); opacity: 0; transition: height .25s var(--ease-out), opacity .12s linear; }
+.tl-more > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.card.noted .tl-more { height: 18px; color: var(--t3); opacity: 1; }
+
+/* ---------- Corners ---------- */
+.tl-corner { position: absolute; left: 0; top: 0; display: flex; border-radius: 0 0 7px 0; overflow: hidden; }
+.tl-corner > span { display: flex; align-items: center; gap: 6px; height: 25px; padding: 0 11px; }
+.tl-corner > span > * { transform: skewX(var(--unshear)); }
+.tl-modes { background: color-mix(in srgb, var(--bg-base) 88%, transparent); color: var(--t1); font-size: var(--fs-11); }
+.tl-modes b { font-weight: 900; }
+.tl-modes .ic { width: 15px; height: 15px; }
+.tl-modes:empty { display: none !important; }
+/* another month, letter or star rating begins with this tile */
+.tl-mark { background: var(--bb, var(--accent)); color: var(--on-accent); font-size: var(--fs-11); }
+.tl-mark b { font-weight: 900; }
+.tl-sr { position: absolute; right: 9px; top: 7px; transform: skewX(var(--unshear)); }
+.tl-sr .sr-chip { box-shadow: 0 1px 5px rgb(0 0 0 / .45); }
+.tl-grade { position: absolute; right: 16px; bottom: 15px; font-size: 30px; font-weight: 1000; line-height: 1; color: var(--c); transform: skewX(var(--unshear)); }
+
+/* ---------- The difficulties: the tile's bottom edge ---------- */
+.tl-spread { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 2px; height: 6px; background: var(--bg-base); transition: height .25s var(--ease-out); }
+.tl-spread > i { flex: 1; min-width: 0; background: var(--c); }
+.tl-spread > i.deep { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4); }
+
+/* ---------- Under the cursor, and while it plays ---------- */
+.card:is(:hover, :focus-visible) .tl { --tp: var(--bg-hover); box-shadow: 0 0 0 2px var(--accent), 0 0 24px color-mix(in srgb, var(--accent) 45%, transparent); }
+.card:hover .tl-art { transform: skewX(var(--unshear)) scale(1.05); }
+.card:hover .tl { translate: 0 -4px; }
+.card:active .tl { scale: .975; transition-duration: .07s; }
+.card:hover .tl-spread { height: 10px; }
+.card:not(.small):is(:hover, :focus-visible) .tl-more { height: 18px; opacity: 1; }
+.card.playing .tl { box-shadow: 0 0 0 2px var(--accent); }
+.card.playing .tl-text > b { color: var(--accent-ink); }
+
+/* the play button (the list's covers have it too) */
+.card-play, .t-play { position: absolute; isolation: isolate; display: grid; place-items: center; color: var(--on-accent); opacity: 0; transition: opacity .1s linear; }
+:is(.card-play, .t-play)::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--r-full); background: var(--accent); transform: skewX(var(--shear)); }
+:is(.card-play, .t-play):hover::before { background: color-mix(in srgb, var(--accent) 60%, #fff); }
+.card-play .ic { width: 18px; height: 18px; }
+.card:hover .card-play, .card.playing .card-play, .card-play:focus-visible { opacity: 1; }
+:is(.card-play, .t-play) .ic-pause { display: none; }
+:is(.card, .lrow-set).playing:not(.paused) :is(.card-play, .t-play) .ic-pause { display: block; }
+:is(.card, .lrow-set).playing:not(.paused) :is(.card-play, .t-play) .ic-play { display: none; }
+.tl .card-play { right: 12px; bottom: 82px; width: 46px; height: 32px; transform: none; }
+.tl .card-play .ic { transform: skewX(var(--unshear)); }
+.tl .card-play::before { transform: none; }
+
+/* ---------- Small ---------- */
+.card.small { --th: 104px; }
+.small .tl { border-radius: 7px; }
+.small .tl-text { left: 11px; right: 10px; bottom: 9px; }
+.small .tl:has(.tl-grade) .tl-text { right: 10px; }
+.small .tl-text > b { font-size: var(--fs-12); }
+.small .tl-text > span { font-size: var(--fs-10); }
+.small .tl-corner > span { height: 20px; padding: 0 8px; gap: 5px; font-size: var(--fs-10); }
+.small .tl-modes .ic { width: 12px; height: 12px; }
+.small .tl-grade { right: 9px; top: 5px; bottom: auto; font-size: 20px; text-shadow: 0 0 4px rgb(0 0 0 / .8), 0 0 2px rgb(0 0 0 / .8); }
+.small .tl-spread { height: 5px; gap: 1px; }
+.small:hover .tl-spread { height: 8px; }
+.small .card-play { right: 9px; bottom: 44px; width: 38px; height: 27px; }
+.small .card-play .ic { width: 15px; height: 15px; }
+
+/* ---------- A cover in a row of text ---------- */
+.thumb { position: relative; flex: none; width: 66px; height: 40px; margin: 0 4px; overflow: hidden; border-radius: var(--r-md); background: var(--surface-2); transform: skewX(var(--shear)); }
+.thumb img { position: absolute; top: 0; left: -5px; width: calc(100% + 10px); height: 100%; object-fit: cover; transform: skewX(var(--unshear)); }
+.thumb .card-play::before { transform: none; }
+.thumb .card-play .ic { transform: skewX(var(--unshear)); }
+
+/* an even row of them (the library, a page's rows) */
+.grid-row { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gap, 12px); align-content: start; }

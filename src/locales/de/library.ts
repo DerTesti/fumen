@@ -1,6 +1,8 @@
 /** The library and collection pages. */
 export const library: Record<string, string> = {
   // sorting and columns
+  "Jump to": "Springen zu",
+  "Small covers": "Kleine Cover",
   "Date added": "Hinzugefügt am",
   Title: "Titel",
   Artist: "Artist",

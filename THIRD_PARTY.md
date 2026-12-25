@@ -22,10 +22,22 @@ Ported from osu!lazer:
 | `src-tauri/src/replay.rs`, `src/lib/osu-replay.ts`, `src/lib/catch-replay.ts` | replay reading and judgements, hit windows |
 | `src/lib/skin/ini.ts` | `LegacyDecoder`, `LegacySkinDecoder`, `LegacyManiaSkinDecoder` |
 | `src/ui/mania`, `src/ui/osu`, `src/ui/taiko` | the playfields and the legacy, argon and triangles skin components |
+| `src/lib/triangle-field.ts` | the triangles rising through the top of a page |
 | `src/lib/vis/storyboard.ts` | the storyboard decoder and how storyboard sprites play |
 
 lazer's own skin textures and sounds are not part of Fumen: Fumen reads them from the osu!lazer
 installed on the computer.
+
+## osu!resources (ppy Pty Ltd, CC BY-NC 4.0)
+
+The app's sounds (`src/assets/sounds`), only converted from WAV to Ogg Vorbis, from
+[ppy/osu-resources](https://github.com/ppy/osu-resources), under
+[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Fumen's own licence doesn't cover them.
+
+## osu!web (ppy Pty Ltd, AGPL-3.0-or-later)
+
+[github.com/ppy/osu-web](https://github.com/ppy/osu-web): the four ruleset icons in
+`src/ui/icons.ts`, from its icon font (`resources/fonts/extra`).
 
 ## osu-framework (ppy Pty Ltd, MIT)
 

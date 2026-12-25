@@ -11,7 +11,6 @@ export const pools: Record<string, string> = {
   "New pool": "Neuer Pool",
   "No pools yet": "Noch keine Pools",
   "Make one, then fill its slots from your library.": "Mach einen und füll seine Slots aus deiner Bibliothek.",
-  "{n} of {total}": "{n} von {total}",
   "{n} of {total} slots": "{n} von {total} Slots",
   "{time} in all": "{time} insgesamt",
   "One line per slot, like the RPRO bot's Test match takes them": "Eine Zeile pro Slot, so wie „Test match“ beim RPRO-Bot sie nimmt",

@@ -9,13 +9,14 @@
  * its difficulties fits everything asked. Pages load as the list scrolls. */
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, asApiError } from "../lib/api";
-import { bpm, date, duration, esc, num, pct, srChip, statusLabel } from "../lib/format";
+import { bpm, date, duration, esc, num, pct, srChip, srColor, stars, statusLabel } from "../lib/format";
 import { router } from "../lib/router";
 import { events, store } from "../lib/store";
 import type { FoundMap, FoundSet, LazerImportStatus, MirrorQuery, MirrorSort } from "../lib/types";
 import { player } from "../player";
 import { attachSegIndicator, createSelect, openMenu, toast, uiConfirm, type MenuEntry, type SelectOption } from "../ui/controls";
 import { icon } from "../ui/icons";
+import { arrive } from "../ui/motion";
 import { closeLazerHtml, wireCloseLazer } from "../ui/osu-launch";
 import { starRange } from "../ui/star-range";
 import { openSet } from "./actions";
@@ -49,23 +50,26 @@ const STATUS_FILTERS = [
   { label: t("Graveyard"), values: [-2] },
 ];
 
-/** difficulty chips in a row before "+n" */
-const CHIPS = 6;
 /** a whole search added at once from this many sets asks first */
 const ASK_FROM = 10;
 
-/** about a row's height plus the list's gap: how far apart the placeholders sit */
-const GHOST_PITCH = 72;
+/** a set's height plus the list's gap: how far apart the placeholders sit */
+const GHOST_PITCH = 113;
 
-/** Placeholder rows shaped like the sets that come: art, the three lines (in their own line heights), chips, the action. */
+/** Placeholders shaped like the sets that come: the cover, the lines (in their own line heights), the action. */
 function ghostRows(n: number): string {
   const line = (cls: string, w: number) => `<span class="${cls} br-ghost-line">&#8203;<i class="skeleton" style="width:${w}%"></i></span>`;
   return Array.from({ length: n }, (_, i) =>
-    `<div class="br-row br-ghost" aria-hidden="true"><span class="skeleton br-ghost-art"></span><span class="br-text">${line("t-title", 46 + ((i * 37) % 30))}${line("t-sub", 26 + ((i * 23) % 22))}${line("meta-line br-meta", 34 + ((i * 29) % 18))}</span><span class="skeleton br-ghost-chips"></span><span class="br-act"><span class="skeleton br-ghost-btn"></span></span></div>`,
+    `<div class="br-row br-ghost" aria-hidden="true"><span class="br-back"><span class="br-art skeleton"></span></span><span class="br-text">${line("t-title", 46 + ((i * 37) % 30))}${line("t-sub", 26 + ((i * 23) % 22))}${line("meta-line br-meta", 34 + ((i * 29) % 18))}</span></div>`,
   ).join("");
 }
 
-const cover = (set: number) => `https://assets.ppy.sh/beatmaps/${set}/covers/list.jpg`;
+/** The difficulties as the bottom edge, as on the library's tiles; the ones the search didn't ask for faint. */
+function edgeHtml(maps: readonly FoundMap[]): string {
+  return maps.map((m) => `<i${m.matches ? "" : ` class="off"`} style="--c:${srColor(m.sr)}" data-tip="${esc(`${diffTip(m)}\n${stars(m.sr)}★`)}"></i>`).join("");
+}
+
+const cover = (set: number) => `https://assets.ppy.sh/beatmaps/${set}/covers/card.jpg`;
 const setUrl = (set: number) => `https://osu.ppy.sh/beatmapsets/${set}`;
 
 // ── previews (from the mirrors; one at a time, and never over the player) ──
@@ -161,25 +165,25 @@ export class BrowseView {
         <div>
           <h1 class="view-title">${t("Browse")}</h1>
           <div class="view-sub"></div>
+          <div class="br-toolbar">
+            <label class="br-search search">${icon("search", "search-ic")}<input type="search" spellcheck="false" placeholder="${t("Title, artist, mapper or tags")}" aria-label="${t("Search the mirrors")}" /></label>
+            <div class="seg-pill lib-modes" role="tablist" aria-label="${t("Ruleset")}">
+              ${MODES.map((m) => `<button type="button" data-mode="${m.mode}">${m.label}</button>`).join("")}
+            </div>
+            <div class="lib-keys" role="group" aria-label="${t("Keys")}">
+              ${KEY_COUNTS.map((k) => `<button type="button" data-keys="${k}">${k}K</button>`).join("")}
+            </div>
+            <div class="br-refine">
+              <button class="btn lib-filters-btn br-filters-btn" type="button">${icon("sliders")}<span>${t("Filters")}</span></button>
+            </div>
+          </div>
         </div>
         <div class="seg-pill br-target" aria-label="${t("Where the beatmaps go")}" hidden>
           <button type="button" data-target="lazer">osu!lazer</button>
           <button type="button" data-target="stable">osu!stable</button>
         </div>
       </header>
-      <div class="lib-toolbar br-toolbar">
-        <label class="br-search">${icon("search")}<input type="search" spellcheck="false" placeholder="${t("Title, artist, mapper or tags")}" aria-label="${t("Search the mirrors")}" /></label>
-        <div class="seg-pill lib-modes" role="tablist" aria-label="${t("Ruleset")}">
-          ${MODES.map((m) => `<button type="button" data-mode="${m.mode}">${m.label}</button>`).join("")}
-        </div>
-        <div class="lib-keys" role="group" aria-label="${t("Keys")}">
-          ${KEY_COUNTS.map((k) => `<button type="button" data-keys="${k}">${k}K</button>`).join("")}
-        </div>
-        <div class="br-refine">
-          <button class="btn btn-ghost lib-filters-btn br-filters-btn" type="button">${icon("sliders")}<span>${t("Filters")}</span></button>
-        </div>
-      </div>
-      <div class="br-lazer" hidden></div>
+      <div class="br-lazer notice plate" hidden></div>
       <div class="br-summary"></div>
       <div class="br-list"></div>
       <div class="br-foot"></div>`;
@@ -310,7 +314,10 @@ export class BrowseView {
         this.plain = page.plain;
         this.loading = null;
         if (more) this.appendRows(fresh);
-        else this.renderList();
+        else {
+          this.renderList();
+          arrive(this.el.querySelector<HTMLElement>(".br-list")!);
+        }
         this.renderSummary();
         this.renderFoot();
         // a page the filters thinned out can leave the end in view: the next one, then
@@ -353,7 +360,7 @@ export class BrowseView {
     const filters = (this.q.srMin !== null || this.q.srMax !== null ? 1 : 0) + (sameStatus(this.q.status, [1, 2, 4]) ? 0 : 1);
     const fb = this.el.querySelector<HTMLElement>(".br-filters-btn")!;
     fb.classList.toggle("active", filters > 0);
-    fb.querySelector("span")!.textContent = filters ? `${t("Filters")} · ${filters}` : t("Filters");
+    fb.querySelector("span")!.textContent = filters ? `${t("Filters")} (${filters})` : t("Filters");
   }
 
   /** Where the sets come from, how many, and adding all of them. */
@@ -413,7 +420,7 @@ export class BrowseView {
     this.el.classList.toggle("br-first", first);
     if (first) this.el.scrollTop = 0;
     if (!this.sets.length) {
-      if (first) list.innerHTML = ghostRows(Math.ceil(window.innerHeight / GHOST_PITCH) + 1);
+      if (first) list.innerHTML = ghostRows(2 * Math.ceil(window.innerHeight / GHOST_PITCH));
       else if (this.offline) list.innerHTML = `<div class="empty-state br-empty">${icon("search-duo")}<div class="empty-title">${t("Searching and downloading are online features")}</div><div class="empty-sub">${t("They're off. With their terms accepted, Fumen searches the mirrors and downloads from them.")}</div><button class="btn btn-sm btn-primary br-online" type="button">${t("Turn them on")}</button></div>`;
       else if (this.error) list.innerHTML = `<div class="empty-state br-empty">${icon("alert")}<div class="empty-title">${t("The mirrors couldn't search")}</div><div class="empty-sub">${esc(this.error)}</div><button class="btn btn-sm br-retry" type="button">${t("Try again")}</button></div>`;
       else list.innerHTML = `<div class="empty-state br-empty">${icon("search-duo")}<div class="empty-title">${t("Nothing on the mirrors matches")}</div><div class="empty-sub">${t("Fewer filters, or other words, find more.")}</div></div>`;
@@ -443,10 +450,9 @@ export class BrowseView {
     const title = (unicode && s.titleUnicode) || s.title;
     const artist = (unicode && s.artistUnicode) || s.artist;
     const matched = s.maps.filter((m) => m.matches);
-    const chips = matched
-      .slice(0, CHIPS)
-      .map((m) => `<span data-tip="${esc(diffTip(m))}">${srChip(m.sr)}</span>`)
-      .join("");
+    // the easiest and the hardest of what the search asked for; the edge has the ones between
+    const range = [...matched].sort((a, b) => a.sr - b.sr);
+    const chips = (range.length > 1 ? [range[0], range[range.length - 1]] : range).map((m) => `<span data-tip="${esc(diffTip(m))}">${srChip(m.sr)}</span>`).join("");
     const meta = [
       s.ranked ? `${statusLabel(s.status)} ${date(s.ranked)}` : statusLabel(s.status),
       s.plays ? tn(s.plays, "{n} play", "{n} plays") : "",
@@ -457,17 +463,21 @@ export class BrowseView {
     return `
       <div class="br-set${open ? " open" : ""}" data-set="${s.id}">
         <div class="br-row" role="button" tabindex="0" aria-expanded="${open}">
-          <span class="br-art">
-            <img src="${cover(s.id)}" alt="" loading="lazy" decoding="async" />
-            <button class="br-play" type="button">${icon("play", "ic-play")}${icon("pause", "ic-pause")}</button>
+          <span class="br-back">
+            <span class="br-art"><img src="${cover(s.id)}" alt="" loading="lazy" decoding="async" /></span>
+            <span class="tl-spread">${edgeHtml(s.maps)}</span>
           </span>
+          <button class="br-play t-play" type="button">${icon("play", "ic-play")}${icon("pause", "ic-pause")}</button>
           <div class="br-text">
             <div class="t-title">${esc(title)}</div>
-            <div class="t-sub">${esc(artist)} · ${t("mapped by {mapper}", { mapper: esc(s.creator) })}</div>
+            <div class="t-sub">${esc(artist)}</div>
+            <div class="br-by">${t("mapped by {mapper}", { mapper: esc(s.creator) })}</div>
             <div class="meta-line num br-meta">${meta.map((m) => `<span>${esc(m)}</span>`).join("")}</div>
           </div>
-          <div class="br-chips">${chips}${matched.length > CHIPS ? `<span class="br-chips-more num">+${matched.length - CHIPS}</span>` : ""}</div>
-          <div class="br-act">${this.actionHtml(s.id, lib)}</div>
+          <div class="br-side">
+            <div class="br-act">${this.actionHtml(s.id, lib)}</div>
+            <div class="br-chips">${chips}</div>
+          </div>
         </div>
         ${open ? this.diffsHtml(s) : ""}
       </div>`;
@@ -481,7 +491,8 @@ export class BrowseView {
           m.mode === 3 ? `${Math.round(m.cs)}K` : "",
           duration(m.length * 1000),
           `${bpm(m.bpm)} BPM`,
-          m.mode === 0 || m.mode === 2 ? `AR ${trim(m.ar)} · CS ${trim(m.cs)}` : "",
+          m.mode === 0 || m.mode === 2 ? `AR ${trim(m.ar)}` : "",
+          m.mode === 0 || m.mode === 2 ? `CS ${trim(m.cs)}` : "",
           `OD ${trim(m.od)}`,
         ].filter(Boolean);
         return `<div class="br-diff${m.matches ? "" : " dim"}">${srChip(m.sr)}<span class="br-diff-name">${esc(m.version)}</span><span class="meta-line num">${facts.map((f) => `<span>${esc(f)}</span>`).join("")}</span></div>`;
@@ -715,7 +726,7 @@ const sameStatus = (a: number[], b: number[]) => a.length === b.length && b.ever
 const trim = (v: number) => String(Math.round(v * 10) / 10);
 
 function diffTip(m: FoundMap): string {
-  return `${m.mode === 3 ? `${Math.round(m.cs)}K · ` : ""}${m.version}`;
+  return `${m.mode === 3 ? `${Math.round(m.cs)}K ` : ""}${m.version}`;
 }
 
 /** A set on its way into osu!lazer: where it is (a click opens Add beatmaps). */
@@ -734,6 +745,6 @@ function stateHtml(st: SetImport): string {
     error: t("Failed"),
   };
   const done = st.stage === "done" || st.stage === "skipped";
-  const bar = st.stage === "downloading" && st.total ? `<i class="br-state-bar" style="--p:${Math.round(share * 100)}%"></i>` : "";
-  return `<button class="br-state${done ? " done" : ""}" type="button" data-tip="${t("Open Add beatmaps")}">${done ? icon("check") : ""}<span>${esc(text[st.stage])}</span>${bar}</button>`;
+  const far = st.stage === "downloading" && st.total ? ` style="--p:${Math.round(share * 100)}%"` : "";
+  return `<button class="br-state${done ? " done" : ""}" type="button"${far} data-tip="${t("Open Add beatmaps")}">${done ? icon("check") : ""}<span>${esc(text[st.stage])}</span></button>`;
 }

@@ -9,7 +9,6 @@ export const set: Record<string, string> = {
   Back: "Zurück",
   "osu! website": "osu!-Website",
   "More actions": "Weitere Aktionen",
-  "{n} keys": "{n} Tasten",
   "long notes": "Long Notes",
   sliders: "Slider",
   "Estimated dan: {dan}": "Geschätzter Dan: {dan}",

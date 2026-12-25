@@ -1,4 +1,4 @@
-/* skins.ts — lazer's skins for the playfield: the list, which one is used, and texture and sound
+/* skins.ts — lazer's and osu!stable's skins for the playfield: the list, which one is used, and texture and sound
  * lookups the way lazer's skins do them (MIT, ppy Pty Ltd):
  *
  *  - a texture is looked up as itself, then with .png and .jpg, case-insensitively;
@@ -9,7 +9,7 @@
  *    .wav / .mp3 / .ogg, in each skin of the chain in turn: a legacy skin, then classic, then
  *    triangles (lazer's last resort); argon pro, then argon, then triangles.
  */
-import { api, builtinSkinUrl, fileUrl, type BuiltinSkin } from "../api";
+import { api, builtinSkinUrl, fileUrl, fumenUrl, type BuiltinSkin } from "../api";
 import { store } from "../store";
 import type { SkinEntry, SkinList } from "../types";
 import { LATEST_VERSION, parseSkinIni, type SkinIni } from "./ini";
@@ -22,19 +22,22 @@ let list: Promise<SkinList> | null = null;
 
 export function loadSkinList(refresh = false): Promise<SkinList> {
   if (!list || refresh) {
+    // stable's are read from their folder, where files may have changed
+    for (const id of loaded.keys()) if (id.startsWith("stable-")) loaded.delete(id);
     list = api.getSkins();
     list.catch(() => (list = null));
   }
   return list;
 }
 
-/** The skin the playfield uses: Fumen's own pick, else lazer's, else argon (lazer's default). */
+/** The skin the playfield uses: Fumen's own pick, else lazer's, else stable's, else argon (lazer's
+ * default). */
 export function currentSkin(l: SkinList | null, mode?: number): SkinEntry {
   const skins = l?.skins ?? [];
   // the ruleset's own, the one picked for every ruleset, lazer's
   const own = mode === undefined ? undefined : store.prefs.modeSkins?.[mode];
-  const want = (own && skins.some((s) => s.id === own) ? own : null) ?? store.prefs.playfieldSkin ?? l?.selected ?? null;
-  return skins.find((s) => s.id === want) ?? skins.find((s) => s.id === l?.selected) ?? skins.find((s) => s.id === ARGON_ID) ?? ARGON;
+  const want = (own && skins.some((s) => s.id === own) ? own : null) ?? store.prefs.playfieldSkin ?? null;
+  return skins.find((s) => s.id === want) ?? skins.find((s) => s.id === l?.selected) ?? skins.find((s) => s.id === l?.stableSelected) ?? skins.find((s) => s.id === ARGON_ID) ?? ARGON;
 }
 
 // ── files and textures ────────────────────────────────────────────────────
@@ -243,7 +246,7 @@ export function loadSkin(entry: SkinEntry, l: SkinList): Promise<LoadedSkin> {
       else if (entry.kind === "retro") own = await builtinSource(l, "retro");
       else {
         const files = await api.getSkinFiles(entry.id);
-        const entries = files.map(([name, hash]): [string, string] => [name, fileUrl(hash)]);
+        const entries = files.map(([name, hash]): [string, string] => [name, entry.stable ? fumenUrl(hash) : fileUrl(hash)]);
         const ini = await fetchIni(entries.find(([n]) => n.toLowerCase() === "skin.ini")?.[1]).catch(() => null);
         own = new FileSource(entries, ini);
       }

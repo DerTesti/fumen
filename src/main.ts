@@ -2,6 +2,8 @@ import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/shell.css";
+import "./styles/tiles.css";
+import "./styles/hero.css";
 import "./styles/library.css";
 import "./styles/home.css";
 import "./styles/fullscreen.css";
@@ -21,12 +23,15 @@ import "./styles/browse.css";
 import "./styles/hud-editor.css";
 import "./styles/score.css";
 import "./styles/consent.css";
+import "./styles/tour.css";
+import "./styles/unveil.css";
+import "./styles/feedback.css";
 
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { api, asApiError, isMac, isTauri, onAnalysis, onLivePlay, thumbUrl } from "./lib/api";
 import { playMods } from "./lib/live";
-import { adoptLang, t, tn } from "./lib/i18n";
+import { adoptLang, t } from "./lib/i18n";
 import { esc, num, pct } from "./lib/format";
 import { current, go, goSection, initRouterInput, router, sectionRoot, type Route } from "./lib/router";
 import { describeScan, isScanning, runScan } from "./lib/scan";
@@ -35,7 +40,14 @@ import { events, loadPrefs, refreshStatus, reloadLibrary, setPrefs, setSnapshot,
 import type { ScanProgress } from "./lib/types";
 import { startConsent } from "./lib/consent";
 import { newSinceLastRun } from "./lib/changelog";
+import { settleFirstStart, settleNewLook } from "./lib/first-start";
 import { openChangelog } from "./views/changelog";
+import { askClickSounds } from "./views/sounds-ask";
+import { openNewLook } from "./views/new-look";
+import { feedbackNews, openFeedback } from "./views/feedback";
+import { initErrorLog } from "./lib/error-log";
+import { newLookDue } from "./lib/unveil-state";
+import { unveil } from "./ui/unveil";
 import { getVersion } from "@tauri-apps/api/app";
 import { mountPlayerBar } from "./player";
 import { closeFullscreen, finaleLeft, fullscreenOpen, openFullscreen } from "./views/fullscreen";
@@ -57,11 +69,11 @@ import { initObsFeed } from "./views/obs-feed";
 import { initObsControl } from "./views/obs-control";
 import { initMatches } from "./lib/matches";
 import { initPools } from "./lib/pools";
-import { importProgressText, isImporting, openImport } from "./views/import";
+import { importFraction, importProgressText, isImporting, openImport } from "./views/import";
 import { readLinks } from "./lib/links";
 import { closeMenus, initControls, toast } from "./ui/controls";
-import { icon, injectIconSprite } from "./ui/icons";
-import { applyAppearance } from "./ui/theme";
+import { icon, injectIconSprite, type IconName } from "./ui/icons";
+import { applyAppearance, hueOf, initParallax, setPage } from "./ui/theme";
 import {
   addToCollection, collectionEvents, collectionMaps, DRAG_TYPE, fumenCollection, fumenCollections, initCollections, isSmart, smartFilter,
 } from "./lib/collections";
@@ -77,85 +89,83 @@ import { LibraryView } from "./views/library";
 import { SetView } from "./views/set";
 import { SettingsView } from "./views/settings";
 import { softArtByHand } from "./ui/soft-art";
+import { initBandTriangles } from "./ui/band-triangles";
+import { initBeat } from "./ui/beat";
+import { initClickSounds, noteSound } from "./ui/click-sounds";
+import { arrive, initClickLight } from "./ui/motion";
+import { samplesOn } from "./lib/sample/switch";
 import { WelcomeView } from "./views/welcome";
+import { beginTours, TOUR_PAGES, tourOf } from "./views/tours";
 
 interface View {
   el: HTMLElement;
   destroy(): void;
   shown?(): void;
+  /** another page came up over it (views that stay around) */
+  left?(): void;
 }
 
-const MARK = `<svg class="side-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15" width="4" height="2.6" rx="1.3"/><rect x="8" y="11" width="4" height="2.6" rx="1.3"/><rect x="13" y="7" width="4" height="2.6" rx="1.3"/><rect x="18" y="3" width="4" height="6.6" rx="1.6" opacity=".45"/><rect x="18" y="7" width="4" height="2.6" rx="1.3"/><rect x="2" y="20" width="21" height="1.2" rx=".6" opacity=".35"/></svg>`;
+const MARK = `<svg class="tb-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="15" width="4" height="2.6" rx="1.3"/><rect x="8" y="11" width="4" height="2.6" rx="1.3"/><rect x="13" y="7" width="4" height="2.6" rx="1.3"/><rect x="18" y="3" width="4" height="6.6" rx="1.6" opacity=".45"/><rect x="18" y="7" width="4" height="2.6" rx="1.3"/><rect x="2" y="20" width="21" height="1.2" rx=".6" opacity=".35"/></svg>`;
 
 const app = document.getElementById("app")!;
 app.className = "app";
 document.documentElement.classList.toggle("mac", isMac);
 // WebKitGTK: no live blurs (soft-art.ts, the :root.linux rules)
 document.documentElement.classList.toggle("linux", softArtByHand);
+/** a page in the toolbar, in its own colour */
+const tab = (nav: Route["name"], ic: IconName, label: string): string =>
+  `<button class="nav-item" type="button" data-nav="${nav}" style="--nh:${hueOf(nav)}">${icon(ic)}<span class="nav-label">${label}</span></button>`;
 app.innerHTML = `
-  <nav class="sidebar">
-    <div class="side-head" data-tauri-drag-region>
-      <button class="icon-btn side-toggle" type="button">${icon("chevrons-left")}</button>
-      <div class="side-brand" data-tauri-drag-region>${MARK}<span class="side-name" data-tauri-drag-region>Fumen</span></div>
-      <button class="icon-btn side-refresh" type="button" aria-label="${t("Update library")}">${icon("refresh")}</button>
-    </div>
+  <header class="toolbar" data-tauri-drag-region>
+    <button class="nav-item nav-brand" type="button" data-nav="home" style="--nh:${hueOf("home")}" data-tip="${t("Home")}" aria-label="${t("Home")}">${MARK}<span class="tb-name">Fumen</span></button>
+    <nav class="nav">
+      ${tab("library", "library", t("Library"))}
+      ${tab("history", "clock", t("History"))}
+      ${tab("skills", "radar", t("Skills"))}
+      ${tab("browse", "compass", t("Browse"))}
+      ${tab("pools", "flag", t("Tournament"))}
+    </nav>
+    <div class="tb-gap" data-tauri-drag-region></div>
+    <button class="side-update" type="button" hidden>
+      <span class="side-update-bar"></span>
+      ${icon("download", "side-update-ic")}
+      <span class="side-update-text"><span class="side-update-title"></span><span class="side-update-sub"></span></span>
+    </button>
     <div class="side-search">
       <label class="search">
         ${icon("search", "search-ic")}
-        <input type="text" spellcheck="false" autocomplete="off" placeholder="${t("Search…")}" aria-label="${t("Search the library")}" />
+        <input type="text" spellcheck="false" autocomplete="off" placeholder="${t("Search")}" aria-label="${t("Search the library")}" />
         <button class="icon-btn sm search-clear" type="button" data-tip="${t("Clear")}" aria-label="${t("Clear search")}" hidden>${icon("x")}</button>
       </label>
-      <button class="nav-item side-search-btn reveal" type="button" data-tip="${t("Search")}" aria-label="${t("Search")}">${icon("search")}</button>
     </div>
-    <div class="nav">
-      <button class="nav-item reveal" type="button" data-nav="home">${icon("home")}<span class="nav-label">${t("Home")}</span></button>
-      <button class="nav-item reveal" type="button" data-nav="library">${icon("library")}<span class="nav-label">${t("Library")}</span></button>
-      <button class="nav-item reveal" type="button" data-nav="history">${icon("clock")}<span class="nav-label">${t("History")}</span></button>
-      <button class="nav-item reveal" type="button" data-nav="skills">${icon("radar")}<span class="nav-label">${t("Skills")}</span></button>
-      <button class="nav-item reveal" type="button" data-nav="browse">${icon("compass")}<span class="nav-label">${t("Browse")}</span></button>
-      <button class="nav-item reveal" type="button" data-nav="pools">${icon("flag")}<span class="nav-label">${t("Tournament")}</span></button>
-      <button class="nav-item reveal" type="button" data-nav="care">${icon("drive")}<span class="nav-label">${t("Library care")}</span></button>
-      <button class="nav-item reveal" type="button" data-act="import">${icon("download")}<span class="nav-label">${t("Add beatmaps")}</span></button>
+    <button class="tb-feedback" type="button" data-act="feedback" data-tip="${t("Feedback")}" aria-label="${t("Feedback")}">${icon("feedback")}<span>${t("Feedback")}</span></button>
+    <div class="tb-tools">
+      <button class="icon-btn" type="button" data-act="import" data-tip="${t("Add beatmaps")}" aria-label="${t("Add beatmaps")}">${icon("plus")}</button>
+      <button class="icon-btn" type="button" data-nav="care" data-tip="${t("Library care")}" aria-label="${t("Library care")}">${icon("drive")}</button>
+      <button class="icon-btn side-refresh" type="button" aria-label="${t("Update library")}">${icon("refresh")}</button>
+      <button class="icon-btn profile-settings" type="button" data-nav="settings" data-tip="${t("Settings")}" aria-label="${t("Settings")}">${icon("settings")}</button>
     </div>
-    <div class="side-sep"></div>
-    <section class="side-box" data-group="collections" hidden>
-      <div class="side-box-bar">
-        <button class="side-box-head" type="button" aria-expanded="true">
-          ${icon("collection", "side-box-ic")}<span class="side-box-label">${t("Collections")}</span>${icon("chevron-down", "side-box-chev")}
-        </button>
+    ${launchHtml()}
+    <div class="avatar"><span class="avatar-initial"></span><img alt="" hidden /></div>
+    ${isMac ? "" : `<div class="win-controls">
+      <button class="win-btn" id="win-min" type="button" aria-label="${t("Minimise")}">${icon("win-min")}</button>
+      <button class="win-btn" id="win-max" type="button" aria-label="${t("Maximise")}">${icon("win-max", "ic-max")}${icon("win-restore", "ic-restore")}</button>
+      <button class="win-btn win-close" id="win-close" type="button" aria-label="${t("Close")}">${icon("win-close")}</button>
+    </div>`}
+  </header>
+  <div class="main">
+    <aside class="dock side-box" hidden>
+      <div class="dock-head">
+        <h2 class="dock-title">${t("Collections")}</h2>
         <button class="icon-btn sm side-box-add" type="button" data-tip="${t("New collection")}" aria-label="${t("New collection")}">${icon("plus")}</button>
+        <button class="icon-btn sm side-toggle" type="button" data-tip="${t("Hide collections")}" aria-label="${t("Hide collections")}">${icon("chevrons-left")}</button>
       </div>
       <div class="side-list"></div>
-    </section>
-    <div class="side-foot">
-      ${launchHtml()}
-      <button class="side-update" type="button" hidden>
-        <span class="side-update-bar"></span>
-        ${icon("download", "side-update-ic")}
-        <span class="side-update-text"><span class="side-update-title"></span><span class="side-update-sub"></span></span>
-      </button>
-      <div class="side-sep"></div>
-      <div class="profile">
-        <div class="avatar"><span class="avatar-initial"></span><img alt="" hidden /></div>
-        <div class="profile-text">
-          <div class="profile-name"></div>
-          <div class="profile-sub num"></div>
-        </div>
-        <button class="icon-btn profile-settings" type="button" data-nav="settings" data-tip="${t("Settings")}" aria-label="${t("Settings")}">${icon("settings")}</button>
-      </div>
-    </div>
-  </nav>
-  <div class="main">
-    <div class="topbar" data-tauri-drag-region>
-      ${isMac ? "" : `<div class="win-controls">
-        <button class="win-btn" id="win-min" type="button" aria-label="${t("Minimise")}">${icon("win-min")}</button>
-        <button class="win-btn" id="win-max" type="button" aria-label="${t("Maximise")}">${icon("win-max", "ic-max")}${icon("win-restore", "ic-restore")}</button>
-        <button class="win-btn win-close" id="win-close" type="button" aria-label="${t("Close")}">${icon("win-close")}</button>
-      </div>`}
-    </div>
+    </aside>
     <main class="content"></main>
-    <footer class="player-bar"></footer>
-  </div>`;
+    <button class="profile-sub lib-status num" type="button" hidden></button>
+  </div>
+  <footer class="player-bar"></footer>`;
 
 const $ = <T extends Element>(sel: string) => app.querySelector<T>(sel)!;
 
@@ -164,6 +174,8 @@ const sideUpdate = $<HTMLButtonElement>(".side-update");
 function renderSideUpdate(s: UpdateState): void {
   const show = s.phase === "available" || s.phase === "downloading" || s.phase === "installing" || (s.phase === "error" && !!s.version);
   sideUpdate.hidden = !show;
+  // the rest of the toolbar makes room for it (shell.css)
+  sideUpdate.parentElement!.classList.toggle("has-update", show);
   if (!show) return;
   const version = ("version" in s ? s.version : "") ?? "";
   const [title, sub] =
@@ -178,12 +190,13 @@ function renderSideUpdate(s: UpdateState): void {
   sideUpdate.querySelector(".side-update-sub")!.textContent = sub;
   sideUpdate.disabled = s.phase === "downloading" || s.phase === "installing";
   sideUpdate.classList.toggle("is-error", s.phase === "error");
-  sideUpdate.dataset.tip = s.phase === "error" ? s.message : `${title} · ${sub}`;
+  sideUpdate.dataset.tip = s.phase === "error" ? s.message : `${title}, ${sub}`;
   const p = s.phase === "downloading" && s.total ? s.done / s.total : s.phase === "installing" ? 1 : 0;
   sideUpdate.style.setProperty("--p", String(p));
 }
 updateEvents.on("change", renderSideUpdate);
 sideUpdate.addEventListener("click", () => void installUpdate());
+$('[data-act="feedback"]').addEventListener("click", () => openFeedback());
 const content = $<HTMLElement>(".content");
 const sideList = $<HTMLElement>(".side-list");
 const sideBox = $<HTMLElement>(".side-box");
@@ -347,6 +360,9 @@ function show(route: Route): void {
   // persistent views just hide; ephemeral ones are destroyed
   const persistent = new Set<View>([...(home ? [home] : []), ...(library ? [library] : []), ...(history ? [history] : []), ...(skillsView ? [skillsView] : []), ...(browseView ? [browseView] : []), ...(careView ? [careView] : []), ...collectionViews.values()]);
   if (active && !persistent.has(active)) active.destroy();
+  else active?.left?.();
+  // a map's pages keep the colour of the page they were opened from
+  setPage(route.name === "set" || route.name === "score" || route.name === "tries" ? sectionRoot().name : route.name);
   for (const v of persistent) v.el.hidden = true;
 
   let view: View;
@@ -404,12 +420,16 @@ function show(route: Route): void {
   active = view;
   view.el.hidden = false;
   view.el.classList.remove("view-enter");
-  void view.el.offsetWidth;
-  view.el.classList.add("view-enter");
   view.shown?.();
+  // part by part; where nothing may move that much, all of it at once
+  if (!arrive(view.el)) {
+    void view.el.offsetWidth;
+    view.el.classList.add("view-enter");
+  }
   document.body.dataset.view = route.name;
   syncNav(route);
   syncSearchToRoute(route);
+  tourOf(route);
 }
 
 router.on("change", show);
@@ -417,10 +437,10 @@ router.on("change", show);
 function syncNav(route: Route): void {
   // a set page belongs to the section it was opened from
   const r = route.name === "set" ? sectionRoot() : route;
-  const section = r.name === "welcome" ? "home" : r.name;
+  const section = r.name === "welcome" ? "home" : r.name === "collection" ? "library" : r.name;
   app.querySelectorAll<HTMLElement>("[data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === section));
   sideList.querySelectorAll<HTMLElement>(".side-item").forEach((b) => {
-    b.classList.toggle("active", r.name === "collection" && b.dataset.id === r.id);
+    b.classList.toggle("active", r.name === "collection" ? b.dataset.id === r.id : r.name === "library" && !b.dataset.id);
   });
 }
 
@@ -434,12 +454,15 @@ function renderCollections(): void {
     // cover: the first difficulty in the collection that has a background
     const mi = maps.find((i) => snap!.maps[i].bg ?? snap!.sets[snap!.maps[i].set].bg);
     const bg = mi !== undefined ? (snap!.maps[mi].bg ?? snap!.sets[snap!.maps[mi].set].bg) : undefined;
-    return `<button class="side-item reveal" type="button" data-id="${esc(id)}"${fumen && !smart ? " data-fumen" : ""}${smart ? " data-smart" : ""}>
+    return `<button class="side-item" type="button" data-id="${esc(id)}"${fumen && !smart ? " data-fumen" : ""}${smart ? " data-smart" : ""}>
       <span class="side-cover${bg ? "" : " img-missing"}">${bg ? `<img src="${thumbUrl(bg, 160)}" alt="" loading="lazy" decoding="async" />` : icon("collection")}</span>
       <span class="side-label">${esc(name)}</span>${smart ? icon("sliders", "side-smart") : ""}<span class="side-count num">${num(maps.length)}</span>
     </button>`;
   };
+  const sets = snap?.sets.filter((s) => s.maps.length).length ?? 0;
   sideList.innerHTML = [
+    `<button class="side-item side-all" type="button" data-id=""><span class="side-label">${t("Whole library")}</span><span class="side-count num">${num(sets)}</span></button>`,
+    mine.length ? `<div class="side-sub">${t("In Fumen")}</div>` : "",
     ...mine.map((c) => item(c.id, c.name, [...collectionMaps(c)], true, isSmart(c))),
     !mine.length ? `<div class="side-empty">${t("Make one with + or drag a set here.")}</div>` : "",
     lazer.length ? `<div class="side-sub">${t("In osu!lazer")}</div>` : "",
@@ -465,7 +488,7 @@ if (!import.meta.env.DEV) {
 $(".side-box-add").addEventListener("click", () => void newCollection().then((id) => id && goSection({ name: "collection", id })));
 sideList.addEventListener("contextmenu", (e) => {
   const b = (e.target as Element).closest<HTMLElement>(".side-item");
-  if (!b) return;
+  if (!b?.dataset.id) return;
   e.preventDefault();
   collectionMenu({ x: e.clientX, y: e.clientY }, b.dataset.id!, {
     deleted: () => {},
@@ -507,17 +530,16 @@ sideBox.addEventListener("drop", (e) => {
   else void addToCollection(t.dataset.id!, idx);
 });
 
-app.querySelector(".nav")!.addEventListener("click", (e) => {
+$(".toolbar").addEventListener("click", (e) => {
   if ((e.target as Element).closest("[data-act=\"import\"]")) return openImport();
   const b = (e.target as Element).closest<HTMLElement>("[data-nav]");
   if (!b) return;
-  if (!store.snap) return goSection({ name: "welcome" });
-  goSection({ name: b.dataset.nav as "home" | "library" | "history" | "skills" | "browse" | "care" | "pools" });
+  if (!store.snap && b.dataset.nav !== "settings") return goSection({ name: "welcome" });
+  goSection({ name: b.dataset.nav as "home" | "library" | "history" | "skills" | "browse" | "care" | "pools" | "settings" });
 });
-$(".profile-settings").addEventListener("click", () => goSection({ name: "settings" }));
 sideList.addEventListener("click", (e) => {
   const b = (e.target as Element).closest<HTMLElement>(".side-item");
-  if (b) goSection({ name: "collection", id: b.dataset.id! });
+  if (b) goSection(b.dataset.id ? { name: "collection", id: b.dataset.id } : { name: "library" });
 });
 sideList.addEventListener("error", (e) => {
   const img = e.target as HTMLElement;
@@ -527,48 +549,25 @@ sideList.addEventListener("error", (e) => {
   }
 }, true);
 
-// collapsible groups
-function applyGroups(): void {
-  app.querySelectorAll<HTMLElement>(".side-box[data-group]").forEach((box) => {
-    const closed = store.prefs.collapsedGroups.includes(box.dataset.group!);
-    box.classList.toggle("closed", closed);
-    box.querySelector(".side-box-head")!.setAttribute("aria-expanded", String(!closed));
-  });
-}
-app.querySelectorAll<HTMLElement>(".side-box-head").forEach((head) =>
-  head.addEventListener("click", () => {
-    const group = head.closest<HTMLElement>(".side-box")!.dataset.group!;
-    const set = new Set(store.prefs.collapsedGroups);
-    if (set.has(group)) set.delete(group);
-    else set.add(group);
-    setPrefs({ collapsedGroups: [...set] });
-    applyGroups();
-  }),
-);
+// ── the collections column ─────────────────────────────────────────────────
 
-// ── sidebar collapse ───────────────────────────────────────────────────────
+/** too narrow for every page's name in the toolbar: the open one keeps its, the others get a tip */
+const narrow = matchMedia("(max-width: 1320px)");
 
 function applySidebar(): void {
-  const collapsed = store.prefs.sidebarCollapsed;
-  document.body.classList.toggle("sidebar-collapsed", collapsed);
-  const btn = $<HTMLElement>(".side-toggle");
-  btn.dataset.tip = collapsed ? t("Expand sidebar") : t("Collapse sidebar");
-  btn.setAttribute("aria-label", btn.dataset.tip);
-  app.querySelectorAll<HTMLElement>(".sidebar .nav-item[data-nav], .sidebar .nav-item[data-act], .sidebar .side-item").forEach((el) => {
-    const label = el.querySelector(".nav-label, .side-label")?.textContent ?? "";
-    if (collapsed) el.dataset.tip = label;
+  document.body.classList.toggle("sidebar-collapsed", store.prefs.sidebarCollapsed);
+  app.querySelectorAll<HTMLElement>(".nav .nav-item").forEach((el) => {
+    if (narrow.matches) el.dataset.tip = el.querySelector(".nav-label")!.textContent ?? "";
     else delete el.dataset.tip;
   });
   renderLaunch(app);
 }
-function setSidebarCollapsed(collapsed: boolean): void {
-  if (collapsed === store.prefs.sidebarCollapsed) return;
-  setPrefs({ sidebarCollapsed: collapsed });
-  applySidebar();
-}
-$(".side-toggle").addEventListener("click", () => setSidebarCollapsed(!store.prefs.sidebarCollapsed));
+narrow.addEventListener("change", applySidebar);
+// the library's own button shows and hides it too
+events.on("prefs", (p) => "sidebarCollapsed" in p && applySidebar());
+$(".side-toggle").addEventListener("click", () => setPrefs({ sidebarCollapsed: true }));
 
-// ── search (lives in the sidebar, drives the library / collection on screen) ──
+// ── search (lives in the toolbar, drives the library / collection on screen) ──
 
 function searchTarget(): LibraryView | null {
   const r = current();
@@ -619,11 +618,9 @@ searchClear.addEventListener("click", () => {
 });
 
 function focusSearch(): void {
-  setSidebarCollapsed(false);
   searchInput.focus();
   searchInput.select();
 }
-$(".side-search-btn").addEventListener("click", focusSearch);
 
 // filter syntax hints under the search field while it's empty
 const HINTS: { token: string; label: string }[] = [
@@ -703,6 +700,9 @@ searchInput.addEventListener("keydown", (e) => {
     e.preventDefault();
     const n = HINTS.length;
     highlightHint(hintIdx < 0 ? (e.key === "ArrowDown" ? 0 : n - 1) : (hintIdx + (e.key === "ArrowDown" ? 1 : -1) + n) % n);
+  } else if (e.key === "ArrowDown" && searchTarget()?.focusFirst()) {
+    // on into what the search found
+    e.preventDefault();
   } else if (hintsEl && e.key === "Enter" && hintIdx >= 0) {
     e.preventDefault();
     insertHint(hintIdx);
@@ -726,7 +726,7 @@ function renderProfile(): void {
   const snap = store.snap;
   const user = snap?.user;
   const name = user?.name ?? (snap ? t("osu! player") : "Fumen");
-  $(".profile-name").textContent = name;
+  $<HTMLElement>(".avatar").dataset.tip = name;
   $(".avatar-initial").textContent = name.slice(0, 1).toUpperCase();
   const img = $<HTMLImageElement>(".avatar img");
   if (user?.id && img.dataset.id !== String(user.id)) {
@@ -751,21 +751,26 @@ function renderLibraryState(): void {
   const p = store.scan;
   const importing = importProgressText();
   sub.classList.toggle("is-link", !!importing);
+  let done = 0;
   if (importing) {
-    sub.textContent = t("Adding beatmaps · {progress}", { progress: importing });
-    sub.dataset.tip = t("Downloading and importing into osu!lazer · click to show");
+    sub.textContent = t("Adding beatmaps, {progress}", { progress: importing });
+    sub.dataset.tip = t("Downloading and importing into osu!lazer, click to show");
+    done = importFraction();
   } else if (p) {
     const { label, fraction } = describeScan(p);
-    sub.textContent = t("Updating · {pct}%", { pct: Math.round(fraction * 100) });
+    sub.textContent = t("Updating, {pct}%", { pct: Math.round(fraction * 100) });
     sub.dataset.tip = label;
+    done = fraction;
   } else if (analysis && analysis.done < analysis.total) {
-    sub.textContent = t("Analysing charts · {pct}%", { pct: Math.round((analysis.done / Math.max(1, analysis.total)) * 100) });
+    sub.textContent = t("Analysing charts, {pct}%", { pct: Math.round((analysis.done / Math.max(1, analysis.total)) * 100) });
     sub.dataset.tip = t("Reading every difficulty once, for pattern search");
+    done = analysis.done / Math.max(1, analysis.total);
   } else {
-    const sets = store.snap?.sets.filter((s) => s.maps.length).length ?? 0;
-    sub.textContent = store.snap ? tn(sets, "{n} beatmap set", "{n} beatmap sets") : t("No library yet");
+    sub.textContent = "";
     delete sub.dataset.tip;
   }
+  sub.style.setProperty("--p", `${(done * 100).toFixed(1)}%`);
+  sub.hidden = !sub.textContent;
   const busy = isScanning() || isImporting();
   refreshBtn.disabled = busy || !(store.status?.install || store.status?.stable?.install);
   refreshBtn.classList.toggle("busy", busy);
@@ -781,7 +786,7 @@ events.on("scan", renderLibraryState);
 events.on("status", renderLibraryState);
 events.on("status", () => renderLaunch(app));
 events.on("importing", renderLibraryState);
-// the import's window, minimized to the sidebar, comes back from there
+// the import's window, minimized to the corner, comes back from there
 $(".profile-sub").addEventListener("click", () => {
   if (isImporting()) openImport();
 });
@@ -804,6 +809,20 @@ async function initWindow(): Promise<void> {
     await win.onResized(() => void sync());
     void sync();
   }
+  // the bar is full of tabs, so the window moves with a drag that starts anywhere on it; a press
+  // that stays where it is remains a click
+  $<HTMLElement>(".toolbar").addEventListener("pointerdown", (down) => {
+    const at = down.target as HTMLElement;
+    if (down.button !== 0 || at.closest(".search, .win-controls") || at.hasAttribute("data-tauri-drag-region")) return;
+    const off = new AbortController();
+    const { signal } = off;
+    window.addEventListener("pointermove", (e) => {
+      if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
+      off.abort();
+      void win.startDragging();
+    }, { signal });
+    for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, () => off.abort(), { signal });
+  });
   // lazer may change while Fumen is open: check when the window regains focus
   let lastCheck = 0;
   await win.onFocusChanged(({ payload: focused }) => {
@@ -821,7 +840,12 @@ window.addEventListener("keydown", (e) => {
     if (!store.snap) return;
     e.preventDefault();
     focusSearch();
+    return;
   }
+  // on the library, typing goes to the search
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1 || e.key === " " || !searchTarget()) return;
+  if (document.querySelector(".menu, .modal-backdrop, .fs")) return;
+  searchInput.focus();
 });
 
 // osu! links pasted anywhere outside a text field: add them
@@ -880,8 +904,17 @@ async function maybeAutoRescan(): Promise<void> {
 }
 
 async function boot(): Promise<void> {
+  initErrorLog();
   injectIconSprite();
+  // before anything is read: the made-up data comes with it (a release has none of this)
+  if (__SAMPLES__ && samplesOn()) (await import("./lib/sample")).startSamples(app);
   initControls();
+  initParallax();
+  initBandTriangles(app);
+  initBeat();
+  initClickLight();
+  // (the new design comes with its sounds: the window after it asks about them)
+  initClickSounds(() => (store.prefs.clickSoundsAsked || newLookDue() ? store.prefs.clickSounds : 0));
   initRouterInput();
   mountPlayerBar($(".player-bar"), { onFullscreen: () => openFullscreen() });
   void initWindow();
@@ -901,6 +934,8 @@ async function boot(): Promise<void> {
 
   try {
     loadPrefs(await api.getSettings());
+    settleFirstStart(TOUR_PAGES);
+    settleNewLook();
   } catch (e) {
     console.warn("[settings]", asApiError(e).message);
   }
@@ -908,7 +943,6 @@ async function boot(): Promise<void> {
   if (adoptLang(store.prefs.lang)) return;
   applyAppearance();
   applySidebar();
-  applyGroups();
   renderProfile();
 
   let st: Awaited<ReturnType<typeof refreshStatus>> | undefined;
@@ -949,16 +983,27 @@ async function boot(): Promise<void> {
   heart.init();
   presence.init();
   document.body.classList.add("ready");
+  // the first time after the update to 1.6 the new design takes the old one's place, before anything else comes up
+  const coming = window.__unveil;
+  if (coming) {
+    await unveil(app, active?.el ?? null).catch((e) => (console.warn("[unveil]", e), coming.end()));
+    // a look at it before the window comes
+    await new Promise((r) => setTimeout(r, 900));
+  }
   void startConsent()
     .catch((e) => console.warn("[consent]", asApiError(e).message))
-    .finally(() => void showWhatsNew(!!st?.scannedAt));
+    .then(() => (newLookDue() ? undefined : askClickSounds()))
+    .then(() => showWhatsNew(!!st?.scannedAt))
+    .then(() => feedbackNews())
+    .finally(() => beginTours());
 }
 
 /** After an update: what changed since the version Fumen last ran (after the start ping's notice). */
 async function showWhatsNew(known: boolean): Promise<void> {
-  if (!isTauri) return;
-  const version = await getVersion().catch(() => null);
-  if (version) openChangelog(newSinceLastRun(version, known), true);
+  const version = isTauri ? await getVersion().catch(() => null) : null;
+  const news = version ? newSinceLastRun(version, known) : [];
+  if (newLookDue()) await openNewLook(news);
+  else await openChangelog(news, true);
 }
 
 /** Plays as they happen: with Fumen behind the game, its score page is waiting when you come back;
@@ -1007,6 +1052,12 @@ function initFollow(): void {
   const apply = () => (store.prefs.followOsu ? follow.start() : follow.stop());
   apply();
   events.on("prefs", (p) => "followOsu" in p && apply());
+  let there = false;
+  follow.bus.on("status", (st) => {
+    const now = st.kind !== "off" && st.kind !== "connecting";
+    if (now !== there) noteSound(now ? "notification-friend-online" : "notification-friend-offline");
+    there = now;
+  });
   follow.bus.on("play", () => {
     if (visit && visit.md5 !== follow.current) visit = null;
     if (fullscreenOpen()) return;

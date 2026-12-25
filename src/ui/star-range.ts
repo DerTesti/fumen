@@ -1,10 +1,49 @@
-/* star-range.ts — a dual-thumb star rating range (0–10, 10 meaning "and up") for the top of a
- * filters menu: the library's and Browse's. */
-import { fixed } from "../lib/format";
+/* star-range.ts — a dual-thumb star rating range (0–10, 10 meaning "and up"): on the top of Browse's
+ * filters menu, and as the library's slider, whose track is the star colours themselves. */
+import { fixed, srColor, srInk } from "../lib/format";
 import { updateRange } from "./controls";
 import { t } from "../lib/i18n";
 
 const MAX = 10;
+
+/** The library's star slider: both ends say their value, in its star colour. */
+export function starSlider(change: (min: number, max: number) => void): { el: HTMLElement; set: (min: number, max: number) => void } {
+  const el = document.createElement("div");
+  el.className = "stars";
+  const stops = Array.from({ length: 21 }, (_, i) => `${srColor(Math.max(0.1, i / 2))} ${i * 5}%`).join(", ");
+  el.innerHTML = `
+    <div class="stars-track" style="--spectrum:${stops}"></div>
+    <output class="stars-end num" data-end="lo"></output>
+    <output class="stars-end num" data-end="hi"></output>
+    <input type="range" min="0" max="${MAX}" step="0.1" aria-label="${t("Minimum stars")}" />
+    <input type="range" min="0" max="${MAX}" step="0.1" aria-label="${t("Maximum stars")}" />`;
+  const [lo, hi] = [...el.querySelectorAll("input")];
+  const ends = [...el.querySelectorAll("output")];
+  const paint = () => {
+    [+lo.value, +hi.value].forEach((v, i) => {
+      el.style.setProperty(i ? "--hi" : "--lo", String(v / MAX));
+      const open = i ? v >= MAX : v <= 0;
+      ends[i].textContent = i && open ? `${MAX}+` : fixed(v, 1);
+      ends[i].style.cssText = `--c:${srColor(Math.max(0.1, v))};--ink:${srInk(v)}`;
+    });
+  };
+  let timer = 0;
+  const moved = (own: HTMLInputElement, other: HTMLInputElement, low: boolean) => {
+    if (low ? +own.value > +other.value : +own.value < +other.value) own.value = other.value;
+    paint();
+    clearTimeout(timer);
+    timer = window.setTimeout(() => change(+lo.value, +hi.value >= MAX ? Infinity : +hi.value), 60);
+  };
+  lo.addEventListener("input", () => moved(lo, hi, true));
+  hi.addEventListener("input", () => moved(hi, lo, false));
+  const set = (min: number, max: number) => {
+    lo.value = String(min);
+    hi.value = String(max === Infinity ? MAX : max);
+    paint();
+  };
+  set(0, Infinity);
+  return { el, set };
+}
 
 /** `value.max` Infinity: no upper end. `change` hears the range a moment after it moves. */
 export function starRange(value: { min: number; max: number }, change: (min: number, max: number) => void): HTMLElement {

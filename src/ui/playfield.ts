@@ -52,7 +52,7 @@ export function fitCanvas(c: HTMLCanvasElement): { ctx: CanvasRenderingContext2D
  * Notes-per-second graph over the whole chart: breaks dimmed, kiai shaded, one bar per second.
  * `total` is the time axis in song ms.
  */
-export function drawDensity(c: HTMLCanvasElement, d: ChartData, total: number, colors: AccentColors): void {
+export function drawDensity(c: HTMLCanvasElement, d: ChartData, total: number, colors: { update(): { accent: string } }): void {
   const fit = fitCanvas(c);
   if (!fit) return;
   const { ctx, w: W, h: H } = fit;

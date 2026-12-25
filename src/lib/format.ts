@@ -21,6 +21,10 @@ export const STATUS_LABEL: Record<number, string> = {
 };
 export const statusLabel = (s: number): string => STATUS_LABEL[s] ?? t("Local");
 
+/** the colours osu! gives a map's status */
+const STATUS_COLOR: Record<number, string> = { [-2]: "#8f8f99", [-1]: "#ff9966", 0: "#ffd966", 1: "#b3ff66", 2: "#b3ff66", 3: "#66ccff", 4: "#ff66ab" };
+export const statusTag = (s: number): string => `<span class="st" style="--c:${STATUS_COLOR[s] ?? "#c9c9d2"}">${esc(statusLabel(s))}</span>`;
+
 const nf = new Intl.NumberFormat(locale);
 export const num = (n: number): string => nf.format(n);
 
@@ -127,6 +131,9 @@ export function srColor(sr: number): string {
 export const srInk = (sr: number): string => (sr >= 6.5 ? "#ffd966" : "rgba(0, 0, 0, .78)");
 
 /** Star-rating chip. Very high ratings are near-black, so they get a faint ring on dark surfaces. */
+/** Facts side by side, held apart by space (.facts and .t-sub in the styles). The words are HTML already. */
+export const spans = (words: readonly string[]): string => words.filter(Boolean).map((w) => `<span>${w}</span>`).join("");
+
 export function srChip(sr: number, extraClass = "", prefix = ""): string {
   const cls = `sr-chip${extraClass ? " " + extraClass : ""}${sr >= 7.7 ? " deep" : ""}`;
   return `<span class="${cls}" style="--c:${srColor(sr)};--ink:${srInk(sr)}">${prefix}${stars(sr)}</span>`;

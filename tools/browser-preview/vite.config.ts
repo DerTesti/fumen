@@ -21,6 +21,9 @@ import { defineConfig, type Plugin } from "vite";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "../..");
+/** osu!stable's skins, read straight from its folder (src-tauri/src/stable_skins.rs) */
+const stableSkins = join(process.env.LOCALAPPDATA ?? "", "osu!", "Skins");
+const hex = (s: string) => Buffer.from(s).toString("hex");
 const lazer = process.env.FUMEN_LAZER ?? join(process.env.APPDATA ?? "", "osu");
 
 function sniff(path: string): string {
@@ -39,6 +42,11 @@ function fumenFiles(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? "";
+        // the design from before 1.6, as `node scripts/classic.mjs --check` last put it together
+        if (url === "/classic.html") {
+          req.url = "/.classic/preview.html";
+          return next();
+        }
         if (url === "/__fumen/snapshot") {
           const p = join(here, ".cache", "snapshot.json");
           if (!existsSync(p)) {
@@ -67,8 +75,23 @@ function fumenFiles(): Plugin {
             const dir = join(here, ".cache", "lazer-skins", skin);
             list[field] = existsSync(dir) ? readdirSync(dir).sort() : [];
           }
+          for (const name of existsSync(stableSkins) ? readdirSync(stableSkins) : []) {
+            if (!statSync(join(stableSkins, name)).isDirectory()) continue;
+            const files = readdirSync(join(stableSkins, name), { recursive: true, encoding: "utf8" }).filter((f) => /\.(png|jpe?g|wav|mp3|ogg|ini)$/i.test(f));
+            list.skins.push({ id: `stable-${hex(name)}`, name, creator: "", kind: "legacy", protected: false, stable: true, files: files.map((f) => [f.replaceAll("\\", "/"), `stable-skin/${hex(name)}/${hex(f)}/1`]) });
+          }
           res.setHeader("Content-Type", "application/json");
           return res.end(JSON.stringify(list));
+        }
+        const stableSkin = /^\/__fumen\/stable-skin\/([0-9a-f]+)\/([0-9a-f]+)\/1$/.exec(url);
+        if (stableSkin) {
+          const p = resolve(stableSkins, ...stableSkin.slice(1).map((h) => Buffer.from(h, "hex").toString()));
+          if (!p.startsWith(stableSkins) || !existsSync(p)) {
+            res.statusCode = 404;
+            return res.end();
+          }
+          res.setHeader("Content-Type", sniff(p));
+          return createReadStream(p).pipe(res);
         }
         const builtin = /^\/__fumen\/skin\/(classic|retro|triangles|argon|argon-pro)\/([\w.@%-]+)$/.exec(url);
         if (builtin) {
@@ -158,7 +181,9 @@ const shim = (name: string) => join(here, "shims", name);
 export default defineConfig({
   root,
   clearScreen: false,
-  server: { port: 1431, strictPort: true },
+  server: { port: 1432, strictPort: true },
+  // the test data can be switched on here too (src/lib/sample)
+  define: { __SAMPLES__: "true" },
   resolve: {
     alias: [
       { find: "@tauri-apps/api/core", replacement: shim("core.ts") },

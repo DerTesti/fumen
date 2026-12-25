@@ -9,7 +9,6 @@ export const home: Record<string, string> = {
   "Recently added": "Zuletzt hinzugefügt",
   "Most played": "Am meisten gespielt",
   "Haven't played in a while": "Länger nicht gespielt",
-  "updated {when}": "aktualisiert {when}",
   "Nothing to show yet": "Noch nichts zu zeigen",
   "No sets for the ruleset picked in your library.": "Keine Sets für den Spielmodus, der in deiner Bibliothek gewählt ist.",
   "Your library is empty.": "Deine Bibliothek ist leer.",
@@ -17,11 +16,8 @@ export const home: Record<string, string> = {
   "Scroll right": "Nach rechts",
   "Quick picks": "Schnellauswahl",
   "New picks": "Neue Auswahl",
-  "Previous page": "Vorherige Seite",
-  "Next page": "Nächste Seite",
-  "Page {n}": "Seite {n}",
 
-  // the bento's tiles
+  // the stage, the session, the goals
   "Where you left off": "Da warst du stehen geblieben",
   "Nothing played yet": "Noch nichts gespielt",
   "New in your library": "Neu in deiner Bibliothek",
@@ -29,6 +25,8 @@ export const home: Record<string, string> = {
   Listen: "Anhören",
   "Companion window is open": "Begleitfenster ist offen",
   "Open the companion window": "Begleitfenster öffnen",
+  "{time} played": "{time} gespielt",
+  "{n} new best|{n} new bests": "{n} neue Bestleistung|{n} neue Bestleistungen",
   "Pass a map in osu!lazer and your session shows up here.": "Schaff eine Map in osu!lazer, dann taucht deine Session hier auf.",
   "No session right now. {n} pass this week.|No session right now. {n} passes this week.": "Gerade keine Session. {n} Pass diese Woche.|Gerade keine Session. {n} Pässe diese Woche.",
   "{n} try|{n} tries": "{n} Versuch|{n} Versuche",
@@ -39,7 +37,5 @@ export const home: Record<string, string> = {
   "{n} open|{n} open": "{n} offen|{n} offen",
   "This week": "Diese Woche",
   "Reading your plays…": "Lese deine Plays …",
-  Maps: "Maps",
   "No plays this week yet.": "Diese Woche noch keine Plays.",
-  "Make one with + in the sidebar, or drag sets onto it.": "Leg eine mit + in der Seitenleiste an oder zieh Sets darauf.",
 };

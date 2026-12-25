@@ -8,12 +8,11 @@ import { Emitter } from "./emitter";
 
 export { Emitter };
 
-export const DEFAULT_ACCENT = "#8b7cff";
+export const DEFAULT_ACCENT = "#ff66aa";
 
 export const DEFAULT_PREFS: UiPrefs = {
-  accentMode: "dynamic",
+  accentMode: "section",
   accent: DEFAULT_ACCENT,
-  ambient: true,
   reduceMotion: false,
   unicode: false,
   theme: "dark",
@@ -63,6 +62,11 @@ export const DEFAULT_PREFS: UiPrefs = {
   companion: false,
   companionPool: null,
   skillsLeftOut: {},
+  hideFails: false,
+  clickSounds: 0.4,
+  clickSoundsAsked: false,
+  toursSeen: [],
+  feedbackTold: false,
   followOsu: false,
   followSelect: true,
   discord: true,
@@ -122,7 +126,8 @@ export async function refreshStatus(): Promise<LibraryStatus> {
 export function loadPrefs(settings: Settings): void {
   store.settings = settings;
   store.prefs = { ...DEFAULT_PREFS, ...(settings.ui as Partial<UiPrefs>) };
-  // Stage became the visualizer's default (1.3.19); whoever used Fumen before keeps Spectrum
+  // Stage became the visualizer's default (1.3.19); whoever used Fumen before keeps Spectrum. Which of them it
+  // is gets saved at the first start (first-start.ts), so somebody new isn't taken for one from before
   const ui = (settings.ui ?? {}) as Partial<UiPrefs>;
   if (Object.keys(ui).length && !ui.visualizer) store.prefs.visualizer = { ...DEFAULT_PREFS.visualizer, style: "spectrum" };
   // the difficulty table became the set list (0.2)

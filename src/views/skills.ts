@@ -8,10 +8,10 @@ import { api, asApiError, thumbUrl } from "../lib/api";
 import { compareEvents, compareNow, compareWith, endCompare, progressShare, progressText, recentPlayers, type ComparedChart } from "../lib/compare";
 import { goalNow, goalTarget, goalTitle, goalValue, isStdGoal, progress, skillName, suggestTarget, type Goal, type GoalContext, type GoalSkill } from "../lib/goals";
 import { addGoal, currentContext, goalEvents, goalsNow, loadGoals, removeGoal } from "../lib/goals-store";
-import { displayTitle, esc, fixed, num, pct, relativeTime } from "../lib/format";
+import { displayTitle, esc, fixed, num, pct, relativeTime, spans } from "../lib/format";
 import { historyEvents, historyNow, loadHistory, mapIndexOf, modsText, playWhen } from "../lib/history";
 import {
-  bestByChart, bestPerChart, chartKey, FEW_PLAYS, foundVibro, type FoundVibro, keyModes, looksOverrated, MORE_SUGGESTIONS, practice, rateOf, SKILL_LABEL, skillHistory, SKILLSETS, skills, suggest, SUGGESTIONS, TOP,
+  bestByChart, bestPerChart, chartKey, FEW_PLAYS, foundVibro, type FoundVibro, keyModes, looksOverrated, MORE_SUGGESTIONS, practice, rateOf, SKILL_LABEL, skillHistory, SKILLSETS, skillsetsOf, skills, suggest, SUGGESTIONS, TOP,
   type Aim, type Counted, type LeftOut, type MsdRows, type Practice, type SkillPoint, type SkillSheet, type Suggestion,
 } from "../lib/skills";
 import { countAgain, leaveOut, leftOutList, leftOutNow } from "../lib/skills-left-out";
@@ -36,6 +36,7 @@ import { events, store } from "../lib/store";
 import type { History, MapRow, MsdSkill, PatternName, Play } from "../lib/types";
 import { attachSegIndicator, openMenu, toast, type MenuEntry } from "../ui/controls";
 import { icon } from "../ui/icons";
+import { arriveRest } from "../ui/motion";
 import { openSet, setMenu } from "./actions";
 import { openGoalDialog } from "./goal-dialog";
 import { openSkillsHelp } from "./skills-help";
@@ -127,12 +128,12 @@ export class SkillsView {
     this.el = document.createElement("section");
     this.el.className = "view skills-view";
     this.el.innerHTML = `
-      <header class="view-head skills-head">
+      <header class="view-head">
         <div>
           <h1 class="view-title">${t("Skills")}</h1>
           <div class="view-sub skills-sub meta-line num"></div>
         </div>
-        <div class="skills-tools">
+        <div class="view-tools">
           <div class="seg-pill skills-mode" role="tablist" aria-label="${t("Game")}">
             <button type="button" data-mode="mania" class="active">osu!mania</button>
             <button type="button" data-mode="standard">osu!standard <span class="skills-beta">Beta</span></button>
@@ -275,9 +276,9 @@ export class SkillsView {
 
     const leftOut = leftOutNow();
     const charts = bestPerChart(h.plays, mapIndexOf, snap.maps, keys, { leftOut });
-    const now = skills(charts);
+    const now = skills(charts, keys);
     const thenCharts = bestPerChart(h.plays, mapIndexOf, snap.maps, keys, { until: Date.now() - THEN_MS, leftOut });
-    const then = skills(thenCharts);
+    const then = skills(thenCharts, keys);
     // charts touched at all, and passed at all (with mods that don't count too)
     const played = new Set<number>();
     const passed = new Set<number>();
@@ -295,7 +296,7 @@ export class SkillsView {
       : null;
     // theirs, worked out the same way on their charts (without the ones you left out)
     const theirCharts = them ? bestPerChart(them.data.plays, theirIndex, them.maps, keys, { leftOut }) : null;
-    const theirs = theirCharts ? skills(theirCharts) : null;
+    const theirs = theirCharts ? skills(theirCharts, keys) : null;
     const versus = them && theirs && theirCharts ? { name: them.data.player.name, sheet: theirs, lines: linesOf(theirs, theirCharts), charts: them.data.charts } : null;
     const theirPractice = them && plan ? this.theirPractice(plan, charts, them, keys, played) : null;
     const few = now.plays < FEW_PLAYS;
@@ -307,8 +308,8 @@ export class SkillsView {
     const before = linesOf(then, thenCharts);
     body.innerHTML = `
       <div class="skills-grid">
-        <section class="panel skills-radar">${radar(now, then, this.goalMarks(keys), versus && { name: versus.name, sheet: versus.sheet })}</section>
-        <section class="panel skills-list">${lines.map((l, i) => this.row(l, before[i], now.plays, then.plays, versus && { name: versus.name, line: versus.lines[i], plays: versus.sheet.plays, charts: versus.charts })).join("")}</section>
+        <section class="skills-radar">${radar(now, then, this.goalMarks(keys), versus && { name: versus.name, sheet: versus.sheet })}</section>
+        <section class="skills-list" style="--max:${Math.max(1, ...lines.map((l) => l.value ?? 0)).toFixed(2)}">${barsNote()}${lines.map((l, i) => this.row(l, before[i], now.plays, then.plays, versus && { name: versus.name, line: versus.lines[i], plays: versus.sheet.plays, charts: versus.charts })).join("")}</section>
       </div>
       ${missingHtml(h)}
       ${this.goalsHtml(ctx)}
@@ -392,7 +393,7 @@ export class SkillsView {
     const meta = [p.rank ? `#${num(p.rank)}` : t("Unranked"), p.pp ? `${num(Math.round(p.pp))}pp` : "", p.accuracy ? pct(p.accuracy) : ""].filter(Boolean);
     bar.innerHTML = `
       <div class="cmp-row">
-        <span class="cmp-text"><span class="cmp-who">${t("Comparing with {name}", { name: `<b>${esc(p.name)}</b>` })}</span><span class="cmp-meta num">${meta.map(esc).join(" · ")}</span></span>
+        <span class="cmp-text"><span class="cmp-who">${t("Comparing with {name}", { name: `<b>${esc(p.name)}</b>` })}</span><span class="cmp-meta facts num">${spans(meta.map(esc))}</span></span>
         <button class="btn btn-sm cmp-change" type="button">${t("Change")}</button>
         <button class="icon-btn sm cmp-close" type="button" aria-label="${t("Close")}">${icon("x")}</button>
       </div>`;
@@ -466,7 +467,7 @@ export class SkillsView {
       const now = g.kind === "osu-skill" ? valueOf(g.skillset) : ctx ? goalNow(g, ctx) : null;
       const p = progress(g, now);
       return `
-        <div class="panel goal" data-goal="${g.id}">
+        <div class="plate goal" data-goal="${g.id}">
           <div class="goal-head">
             ${icon("flag", "goal-ic")}
             <span class="goal-title">${esc(goalTitle(g))}</span>
@@ -613,10 +614,11 @@ export class SkillsView {
     const overallGraph = this.graphs.has("overall") && result.trend.length > 0;
     body.innerHTML = `
       <div class="skills-grid">
-        <section class="panel skills-radar">${radar(nowSheet, thenSheet, goals, vs, labels)}</section>
-        <section class="panel skills-list">
-          <div class="skill skill-overall${overallGraph ? " open" : ""}" data-skill="overall">
-            <div class="skill-top">
+        <section class="skills-radar">${radar(nowSheet, thenSheet, goals, vs, labels)}</section>
+        <section class="skills-list" style="--max:${Math.max(1, result.overall, ...result.skills.map((x) => x.value)).toFixed(2)}">
+          ${barsNote()}
+          <div class="skill skill-overall${overallGraph ? " open" : ""}" data-skill="overall" style="--v:${result.overall.toFixed(2)}">
+            <div class="skill-top plate">
               <button class="skill-head" type="button" aria-expanded="false" disabled>
                 <span class="skill-name">${skillName("overall")}</span>
                 <span class="skill-charts"></span>
@@ -672,8 +674,8 @@ export class SkillsView {
         }${s.confidence > 0 ? `<button class="btn btn-ghost btn-sm std-skill-goal" type="button">${icon("flag")}<span>${t("Set a goal for {skill}", { skill: s.label })}</span></button>` : ""}</div>`
       : "";
     return `
-      <div class="skill${open || graph ? " open" : ""}${any ? "" : " empty"}${provisional ? " provisional" : ""}" data-skill="${esc(s.id)}"${s.confidence > 0 ? ` data-value="${s.value}"` : ""}>
-        <div class="skill-top">
+      <div class="skill${open || graph ? " open" : ""}${any ? "" : " empty"}${provisional ? " provisional" : ""}" data-skill="${esc(s.id)}"${s.confidence > 0 ? ` data-value="${s.value}" style="--v:${s.value.toFixed(2)}"` : ""}>
+        <div class="skill-top plate">
           <button class="skill-head" type="button" aria-expanded="${open}"${any ? "" : " disabled"}>
             <span class="skill-name">${esc(s.label)} ${coverageNote}</span>
             ${note}
@@ -714,21 +716,21 @@ export class SkillsView {
         ? `<div class="skill-them-head">${t("{name}'s best in {skill}", { name: esc(vs.name), skill: label })}</div>${vs.line.top.map((c) => theirRow(c, l.key, vs.charts)).join("")}`
         : "";
     return `
-      <div class="skill${overall ? " skill-overall" : ""}${open || graph ? " open" : ""}${l.value === null ? " empty" : ""}" data-skill="${l.key}"${l.value !== null ? ` data-value="${l.value}"` : ""}>
-        <div class="skill-top">
+      <div class="skill${overall ? " skill-overall" : ""}${open || graph ? " open" : ""}${l.value === null ? " empty" : ""}" data-skill="${l.key}"${l.value !== null ? ` data-value="${l.value}" style="--v:${l.value.toFixed(2)}"` : ""}>
+        <div class="skill-top plate">
           <button class="skill-head" type="button" aria-expanded="${open}"${any ? "" : " disabled"}>
             <span class="skill-name">${label}</span>
             <span class="skill-charts">${
               best
                 ? [
-                    t("best play {value}", { value: fixed(best.worth, 2) }),
+                    `<span>${t("best play {value}", { value: fixed(best.worth, 2) })}</span>`,
                     l.carrying ? `<span data-tip="${t("Plays worth more than this skill: only they lift it, the rest adds nothing")}">${tn(l.carrying, "{n} play carries it", "{n} plays carry it")}</span>` : "",
                     l.overrated
                       ? `<span class="skill-odd-count" data-tip="${t("Worth far more than this skill, maybe overrated")}">${tn(l.overrated, "{n} looks overrated", "{n} look overrated")}</span>`
                       : "",
                   ]
                     .filter(Boolean)
-                    .join(" · ")
+                    .join("")
                 : t("no passes yet")
             }</span>
             ${delta}
@@ -829,7 +831,7 @@ export class SkillsView {
   /** Open skill goals in a key mode, as targets per skillset for the radar. */
   private goalMarks(keys: number): (number | null)[] {
     const goals = (goalsNow() ?? []).filter((g): g is Extract<Goal, { kind: "skill" }> => g.kind === "skill" && !g.done && g.keys === keys);
-    return SKILLSETS.map((s) => {
+    return skillsetsOf(keys).map((s) => {
       const targets = goals.filter((g) => g.skillset === s).map((g) => g.target);
       return targets.length ? Math.min(...targets) : null;
     });
@@ -848,7 +850,7 @@ export class SkillsView {
       const p = progress(g, now);
       const chart = g.kind === "chart" ? mapIndexOf(g.map) : undefined;
       return `
-        <div class="panel goal${chart !== undefined ? " is-link" : ""}" data-goal="${g.id}"${chart !== undefined ? ` data-map="${chart}" role="button" tabindex="0"` : ""}>
+        <div class="plate goal${chart !== undefined ? " is-link" : ""}" data-goal="${g.id}"${chart !== undefined ? ` data-map="${chart}" role="button" tabindex="0"` : ""}>
           <div class="goal-head">
             ${icon("flag", "goal-ic")}
             <span class="goal-title">${esc(goalTitle(g))}</span>
@@ -950,7 +952,7 @@ export class SkillsView {
     if (plan === null) return `<section class="practice">${head()}<div class="skeleton practice-loading" style="height:160px"></div></section>`;
     if (!plan.length) return "";
     if (!rows?.size)
-      return `<section class="practice">${head()}<div class="panel practice-none">${t("Fumen is still working out the MSD of your charts. Suggestions show up here once that's done.")}</div></section>`;
+      return `<section class="practice">${head()}<div class="practice-none">${t("Fumen is still working out the MSD of your charts. Suggestions show up here once that's done.")}</div></section>`;
     const groups = this.allSkills ? plan : plan.slice(0, PRACTICE_GROUPS);
     const toggle = plan.length > PRACTICE_GROUPS ? `<button class="btn btn-ghost btn-sm practice-all" type="button">${this.allSkills ? t("Weakest only") : t("All {n} skillsets", { n: plan.length })}</button>` : "";
     return `
@@ -979,10 +981,10 @@ export class SkillsView {
       return played.has(s.mapIdx) ? (passed.has(s.mapIdx) ? t("played") : t("not passed yet")) : "";
     };
     return `
-      <section class="panel practice-group${theirs?.picks.get(skill.skillset)?.length ? " has-them" : ""}" data-skill="${skill.skillset}">
+      <section class="practice-group${theirs?.picks.get(skill.skillset)?.length ? " has-them" : ""}" data-skill="${skill.skillset}">
         <div class="practice-group-head">
           <span class="skill-name">${name}</span>
-          <span class="practice-aim num">${from} · ${t("aiming at {band}", { band })}</span>
+          <span class="practice-aim facts num">${spans([from, t("aiming at {band}", { band })])}</span>
         </div>
         ${
           shown.length
@@ -1025,7 +1027,7 @@ export class SkillsView {
       entries.push({
         label: `${title.length > 34 ? `${title.slice(0, 33)}…` : title} [${m.version.length > 22 ? `${m.version.slice(0, 21)}…` : m.version}]`,
         icon: "similar",
-        hint: `${fixed(m.sr, 2)}★ · ${pct(l.score, 0)}`,
+        hint: `${fixed(m.sr, 2)}★ ${pct(l.score, 0)}`,
         action: () => openSet(m.set, l.mapIdx, { similar: true }),
       });
     }
@@ -1123,7 +1125,8 @@ export class SkillsView {
         this.mode = mode;
         this.open.clear();
         this.graphs.clear();
-        return this.render();
+        this.render();
+        return void arriveRest(this.el);
       }
       const k = target.closest<HTMLElement>(".skills-keys [data-keys]");
       if (k) {
@@ -1132,7 +1135,8 @@ export class SkillsView {
         this.graphs.clear();
         this.more.clear();
         this.allSkills = false;
-        return this.render();
+        this.render();
+        return void arriveRest(this.el);
       }
       const graphBtn = target.closest<HTMLElement>(".skill-graph-btn");
       if (graphBtn) {
@@ -1268,7 +1272,7 @@ function leftOutHtml(found: FoundVibro[]): string {
           ? [t("Vibro"), t("Parts no hand plays as written, like jacks or trills past a finger's speed")]
           : [t("Can't be rated"), t("Notes MinaCalc can't follow, like jumptrills or chords split into single notes")];
       return `
-          <div class="left-out-row skill-chart-link" data-map="${f.mapIdx}" role="button" tabindex="0">
+          <div class="left-out-row plate skill-chart-link" data-map="${f.mapIdx}" role="button" tabindex="0">
             <span class="left-out-name">${esc(`${displayTitle(set, unicode)} [${f.map.version}]`)}</span>
             <span class="left-out-why" data-tip="${esc(tip)}">${why}</span>
             <span class="left-out-when num">${f.rates.map((r) => `${fixed(r, 2)}×`).join(", ")}</span>
@@ -1278,10 +1282,10 @@ function leftOutHtml(found: FoundVibro[]): string {
   return `
     <section class="skills-left-out">
       <h2 class="section-title">${t("Left out")} <span class="section-count num">${list.length + found.length}</span></h2>
-      ${list.length ? `<div class="left-out-group">${t("By you")}</div><div class="panel left-out-list">${list
+      ${list.length ? `<div class="left-out-group">${t("By you")}</div><div class="left-out-list">${list
         .map(
           (l) => `
-          <div class="left-out-row" data-key="${esc(l.key)}">
+          <div class="left-out-row plate" data-key="${esc(l.key)}">
             <span class="left-out-name">${esc(l.name)}</span>
             <span class="left-out-when">${relativeTime(l.at)}</span>
             <button class="btn btn-ghost btn-sm left-out-again" type="button">${t("Count again")}</button>
@@ -1291,7 +1295,7 @@ function leftOutHtml(found: FoundVibro[]): string {
       ${
         found.length
           ? `<div class="left-out-group">${t("By Fumen")}</div>
-      <div class="panel left-out-list">${foundRows}</div>`
+      <div class="left-out-list">${foundRows}</div>`
           : ""
       }
     </section>`;
@@ -1346,10 +1350,10 @@ function stdPracticeGroup(g: OsuPracticeGroup): string {
   const from = g.from !== null ? t("{value} now", { value: fixed(g.from, 2) }) : t("No passes yet");
   const band = t("{lo} to {hi}", { lo: fixed(g.lo, 2), hi: fixed(g.hi, 2) });
   return `
-    <section class="panel practice-group" data-skill="${esc(g.skill)}">
+    <section class="practice-group" data-skill="${esc(g.skill)}">
       <div class="practice-group-head">
         <span class="skill-name">${esc(g.label)}</span>
-        <span class="practice-aim num">${from} · ${t("aiming at {band}", { band })}</span>
+        <span class="practice-aim facts num">${spans([from, t("aiming at {band}", { band })])}</span>
       </div>
       ${g.picks.length ? `<div class="practice-list">${g.picks.map((r) => stdPracticeRow(r, g.from)).join("")}</div>` : `<div class="practice-none">${t("Nothing found for this skillset right now.")}</div>`}
     </section>`;
@@ -1366,7 +1370,7 @@ function stdPracticeRow(r: OsuRecommendation, from: number | null): string {
   const lib = r.inLibrary ? store.snap?.maps.findIndex((m) => m.onlineId === r.beatmapId) ?? -1 : -1;
   const where = lib >= 0 ? ` data-map="${lib}"` : ` data-add="${r.setId}" data-tip="${t("Not in your library: add it")}"`;
   return `
-    <div class="skill-chart practice-chart"${where} role="button" tabindex="0">
+    <div class="skill-chart practice-chart plate"${where} role="button" tabindex="0">
       <span class="t-art${cover ? "" : " img-missing"}">${cover ? `<img src="${cover}" alt="" loading="lazy" decoding="async" />` : ""}</span>
       <div class="prow-text">
         <div class="t-title">${esc(title)}</div>
@@ -1391,7 +1395,7 @@ function theirStdRow(play: ComparedOsuPlay, worth: number): string {
       <span class="t-art${cover ? "" : " img-missing"}">${cover ? `<img src="${cover}" alt="" loading="lazy" decoding="async" />` : ""}</span>
       <div class="prow-text">
         <div class="t-title">${esc(title)}</div>
-        <div class="t-sub">${esc(play.version)}${lib === undefined ? ` · ${t("not in your library")}` : ""}</div>
+        <div class="t-sub">${spans([esc(play.version), lib === undefined ? t("not in your library") : ""])}</div>
       </div>
       <span class="skill-chart-mods">${esc(play.mods.join(""))}</span>
       <span class="num skill-chart-acc">${pct(play.acc)}</span>
@@ -1413,7 +1417,7 @@ function theirRow(c: Line["top"][number], skill: GoalSkill, charts: ComparedChar
       <span class="t-art${cover ? "" : " img-missing"}">${cover ? `<img src="${cover}" alt="" loading="lazy" decoding="async" />` : ""}</span>
       <div class="prow-text">
         <div class="t-title">${esc(title)}</div>
-        <div class="t-sub">${esc(c.map.version)}${lib === undefined ? ` · ${t("not in your library")}` : ""}</div>
+        <div class="t-sub">${spans([esc(c.map.version), lib === undefined ? t("not in your library") : ""])}</div>
       </div>
       <span class="skill-chart-mods">${esc(modsText(c.play as Play))}</span>
       ${accCell(c)}
@@ -1452,11 +1456,11 @@ function theirSuggestionRow(s: Suggestion, chart: ComparedChart, skill: MsdSkill
   const where = lib !== undefined ? ` data-map="${lib}" data-rate="${s.rate}"` : chart.setId ? ` data-add="${chart.setId}" data-tip="${t("Not in your library: add it")}"` : "";
   const state = s.best ? t("your best {acc}", { acc: pct(s.best.play.acc) }) : lib !== undefined ? t("in your library") : t("not in your library");
   return `
-    <div class="skill-chart practice-chart them"${where} data-their="${esc(chart.id)}" role="button" tabindex="0">
+    <div class="skill-chart practice-chart plate them"${where} data-their="${esc(chart.id)}" role="button" tabindex="0">
       <span class="t-art${cover ? "" : " img-missing"}">${cover ? `<img src="${cover}" alt="" loading="lazy" decoding="async" />` : ""}</span>
       <div class="prow-text">
         <div class="t-title">${esc(title)}</div>
-        <div class="t-sub">${[esc(chart.version), state].join(" · ")}</div>
+        <div class="t-sub">${spans([esc(chart.version), state])}</div>
       </div>
       ${msdCell(s, skill)}
       <span class="skill-chart-mods"${s.rate !== 1 ? ` data-tip="${rateTip(s.rate)}"` : ""}>${rateMods(s.rate)}</span>
@@ -1472,11 +1476,11 @@ function suggestionRow(s: Suggestion, skill: MsdSkill, aim: Aim, state: string):
   const set = snap.sets[s.map.set];
   const bg = s.map.bg ?? set.bg;
   return `
-    <div class="skill-chart practice-chart" data-map="${s.mapIdx}" data-rate="${s.rate}" role="button" tabindex="0">
+    <div class="skill-chart practice-chart plate" data-map="${s.mapIdx}" data-rate="${s.rate}" role="button" tabindex="0">
       <span class="t-art${bg ? "" : " img-missing"}">${bg ? `<img src="${thumbUrl(bg, 160)}" alt="" loading="lazy" decoding="async" />` : ""}</span>
       <div class="prow-text">
         <div class="t-title">${esc(displayTitle(set, store.prefs.unicode))}</div>
-        <div class="t-sub">${[esc(s.map.version), state].filter(Boolean).join(" · ")}</div>
+        <div class="t-sub">${spans([esc(s.map.version), state])}</div>
       </div>
       ${msdCell(s, skill)}
       <span class="skill-chart-mods"${s.rate !== 1 ? ` data-tip="${rateTip(s.rate)}"` : ""}>${rateMods(s.rate)}</span>
@@ -1495,6 +1499,9 @@ function gainTip(aim: Aim, s: Suggestion, skill: MsdSkill): string {
 /** A sheet the radar can draw: skillsets with their value and plays. osu!mania passes its
  * `SkillSheet`; osu!standard passes its own skillsets with explicit `labels`. */
 type RadarSheet = { skills: { skillset: GoalSkill | string; value: number | null }[]; plays: number };
+
+/** over the lines: their bars look like progress, and aren't */
+const barsNote = (): string => `<p class="skills-note">${t("The bars compare your skills with each other. The full one is your strongest.")}</p>`;
 
 function radar(now: RadarSheet, then: RadarSheet, goals: (number | null)[], vs: { name: string; sheet: RadarSheet } | null = null, axisLabels?: string[]): string {
   const other = vs ? vs.sheet : then;
@@ -1518,18 +1525,23 @@ function radar(now: RadarSheet, then: RadarSheet, goals: (number | null)[], vs: 
     return [Math.cos(angle(i)) * r, Math.sin(angle(i)) * r];
   };
   const poly = (pts: [number, number][]) => pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const nowPts = now.skills.map((s, i) => at(i, s.value));
+  // where the line runs past the scale's numbers (they start a little right of the first axis)
+  const [[, y0], [x1, y1]] = nowPts;
+  const line = x1 > 1 ? y0 + ((y1 - y0) * 9) / x1 : y0;
   const rings: string[] = [];
+  const scale: string[] = [];
   for (let v = lo + step; v <= hi + 1e-6; v += step) {
     const r = ((v - lo) / (hi - lo)) * R;
     const pts = now.skills.map((_, i) => [Math.cos(angle(i)) * r, Math.sin(angle(i)) * r] as [number, number]);
     rings.push(`<polygon class="ring" points="${poly(pts)}" />`);
-    rings.push(`<text class="ring-label" x="4" y="${(-r + 3).toFixed(1)}">${axisLabels ? fixed(v, Math.max(0, -Math.floor(Math.log10(step)))) : Math.round(v)}</text>`);
+    // a number it would run through is left out: the value at the axis says as much
+    if (Math.abs(r + line) >= 6) scale.push(`<text class="ring-label" x="4" y="${(-r + 3).toFixed(1)}">${axisLabels ? fixed(v, Math.max(0, -Math.floor(Math.log10(step)))) : Math.round(v)}</text>`);
   }
   const spokes = now.skills.map((_, i) => {
     const [x, y] = at(i, hi);
     return `<line class="spoke" x1="0" y1="0" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" />`;
   }).join("");
-  const nowPts = now.skills.map((s, i) => at(i, s.value));
   // comparing: their polygon instead of 90 days ago
   const hasThen = !vs && then.skills.some((s) => s.value !== null) && then.skills.some((s, i) => s.value !== now.skills[i].value);
   const thenPoly = hasThen ? `<polygon class="then" points="${poly(then.skills.map((s, i) => at(i, s.value)))}" />` : "";
@@ -1559,7 +1571,7 @@ function radar(now: RadarSheet, then: RadarSheet, goals: (number | null)[], vs: 
       const value =
         theirs === undefined
           ? `<tspan class="axis-value" x="${(x * k).toFixed(1)}" dy="13">${s.value !== null ? fixed(s.value, 2) : "–"}</tspan>`
-          : `<tspan class="axis-value" x="${(x * k).toFixed(1)}" dy="13">${s.value !== null ? fixed(s.value, 2) : "–"}</tspan><tspan class="axis-them"> · ${theirs !== null ? fixed(theirs, 2) : "–"}</tspan>`;
+          : `<tspan class="axis-value" x="${(x * k).toFixed(1)}" dy="13">${s.value !== null ? fixed(s.value, 2) : "–"}</tspan><tspan class="axis-them" dx="7">${theirs !== null ? fixed(theirs, 2) : "–"}</tspan>`;
       return `<text class="axis-label" x="${(x * k).toFixed(1)}" y="${(y * k + dy).toFixed(1)}" text-anchor="${anchor}">${labelOf(s, i)}${value}</text>`;
     })
     .join("");
@@ -1567,7 +1579,7 @@ function radar(now: RadarSheet, then: RadarSheet, goals: (number | null)[], vs: 
     <svg class="radar" viewBox="-170 -140 340 290" role="img" aria-label="${t("Skill per skillset")}">
       ${rings.join("")}${spokes}${thenPoly}${themPoly}
       <polygon class="now" points="${poly(nowPts)}" />
-      ${dots}${marks}${labels}
+      ${scale.join("")}${dots}${marks}${labels}
     </svg>
     <div class="radar-legend">
       <span class="lg-now">${vs ? t("You") : t("Now")}</span>
@@ -1599,7 +1611,7 @@ function missingHtml(h: History): string {
   const { passes, sets } = missingPasses(h);
   if (!sets.length) return "";
   return `
-    <div class="skills-missing">${icon("info")}
+    <div class="skills-missing plate">${icon("info")}
       <span>${tn(passes, "{n} osu!mania pass is on a chart you don't have, so it doesn't count here yet.", "{n} osu!mania passes are on charts you don't have, so they don't count here yet.")}</span>
       <button class="btn btn-sm skills-missing-get" type="button">${icon("download")}<span>${tn(sets.length, "Download the set", "Download the {n} sets")}</span></button>
     </div>`;

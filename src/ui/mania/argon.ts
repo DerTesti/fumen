@@ -426,7 +426,7 @@ export function drawTextJudgement(f: Frame, centre: number, style: "argon" | "tr
       ctx.save();
       ctx.scale(s, s);
       ctx.fillStyle = css(colour);
-      ctx.font = `400 28px "Instrument Sans", system-ui, sans-serif`;
+      ctx.font = `400 28px "Nunito", system-ui, sans-serif`;
       ctx.letterSpacing = "10px";
       ctx.fillText(text, 5, 0);
       ctx.restore();
@@ -452,7 +452,7 @@ export function drawTextJudgement(f: Frame, centre: number, style: "argon" | "tr
     ctx.globalAlpha = e < 50 ? 1 : Math.max(0, 1 - (e - 50) / 200);
     ctx.scale(s * 0.85, s);
     ctx.fillStyle = css(colour);
-    ctx.font = `700 25px "Instrument Sans", system-ui, sans-serif`;
+    ctx.font = `700 25px "Nunito", system-ui, sans-serif`;
     ctx.letterSpacing = "2px";
     ctx.fillText(text, 1, 0);
   }

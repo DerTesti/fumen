@@ -1,4 +1,5 @@
 /* router.ts — in-memory navigation with back/forward (mouse buttons 4/5, Alt+←/→). */
+import { clickSound } from "../ui/click-sounds";
 import { Emitter } from "./store";
 
 /** Settings' categories (views/settings) */
@@ -62,6 +63,7 @@ export function goSection(route: Route): void {
 
 export function back(): void {
   if (pos === 0) return;
+  clickSound("screen-back");
   pos--;
   router.emit("change", stack[pos]);
 }

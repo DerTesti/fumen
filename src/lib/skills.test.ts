@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  aggregate, aimFor, bestPerChart, FEW_PLAYS, foundVibro, keyModes, looksOverrated, MORE_SUGGESTIONS, msdAt, OVERRATED, practice, rateFor, skillHistory, skills, SKILLSETS, suggest,
+  aggregate, aimFor, bestPerChart, FEW_PLAYS, foundVibro, keyModes, looksOverrated, MORE_SUGGESTIONS, msdAt, OVERRATED, practice, rateFor, skillHistory, skills, SKILLSETS, skillsetsOf, suggest,
   type MsdRows, type Skill,
 } from "./skills";
 import type { MapRow, MsdSkill, Play } from "./types";
@@ -159,6 +159,18 @@ describe("skills", () => {
     expect(sheet.overall).toBeCloseTo(aggregate(sheet.skills.map((s) => s.value!), 0.1, 1.125));
     expect(skills([]).overall).toBeNull();
     expect(skills([]).skills[0].value).toBeNull();
+  });
+
+  it("goes without technical where MinaCalc doesn't work it out", () => {
+    const plays = [play("seven", 20, {}, { technical: 0.2 })];
+    const charts = bestPerChart(plays, index, maps, 7);
+    const sheet = skills(charts, 7);
+    expect(sheet.skills.map((s) => s.skillset)).toEqual(SKILLSETS.filter((s) => s !== "technical"));
+    // which it's no different for overall
+    expect(sheet.overall).toBeCloseTo(skills(charts, 5).overall!, 9);
+    expect(skillHistory(plays, index, maps, 7)[0].values).toHaveLength(7);
+    expect(skillsetsOf(4)).toEqual(SKILLSETS);
+    expect(skillsetsOf(5)).toEqual(SKILLSETS);
   });
 
   it("follows the skills day by day", () => {

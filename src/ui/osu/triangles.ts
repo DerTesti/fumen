@@ -394,7 +394,7 @@ export class TrianglesOsuRenderer implements OsuRenderer {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = css(JUDGEMENT_COLOURS[j.result]);
-    ctx.font = `700 20px "Instrument Sans", system-ui, sans-serif`;
+    ctx.font = `700 20px "Nunito", system-ui, sans-serif`;
     ctx.letterSpacing = "2px";
     ctx.fillText(JUDGEMENT_TEXT[j.result], 1, 0);
   }

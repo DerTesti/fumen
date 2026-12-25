@@ -264,7 +264,7 @@ export class TrianglesRenderer implements TaikoRenderer {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = css(RESULT_COLOURS[e.result]);
-      ctx.font = `700 20px "Instrument Sans", system-ui, sans-serif`;
+      ctx.font = `700 20px "Nunito", system-ui, sans-serif`;
       ctx.letterSpacing = "2px";
       ctx.fillText(RESULT_TEXT[e.result], 1, 0);
     };

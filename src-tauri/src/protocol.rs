@@ -8,6 +8,9 @@
 //!                                            storyboard (storyboard.rs)
 //!   fumen://localhost/skin/<skin>/<file>       lazer's built-in skin textures and hit sounds (see skins.rs)
 //!
+//!   fumen://localhost/stable-skin/<key>/<hex name>/<version>
+//!                                            a file of a skin in osu!stable (stable_skins.rs)
+//!
 //! On Windows the webview sees these as `http://fumen.localhost/...`. A key stands for one content
 //! (lazer's hashes; stable's keys change with the file), so responses are cacheable forever. CORS is open so canvases can sample colours from images.
 
@@ -17,7 +20,7 @@ use std::path::Path;
 use tauri::http::{header, Request, Response, StatusCode};
 use tauri::{AppHandle, Manager};
 
-use crate::{remux, skins, storyboard, thumbs};
+use crate::{remux, skins, stable_skins, storyboard, thumbs};
 use crate::AppState;
 
 /// Open-ended range requests (`bytes=N-`) are answered in chunks so playback starts fast.
@@ -35,6 +38,10 @@ fn route(app: &AppHandle, req: &Request<Vec<u8>>) -> Result<Response<Vec<u8>>, S
     let parts: Vec<&str> = req.uri().path().trim_matches('/').split('/').collect();
     if let ["skin", skin, name] = parts.as_slice() {
         let path = skins::builtin_file(state.cache_dir(), skin, name).ok_or(StatusCode::BAD_REQUEST)?;
+        return serve_file(&path, req);
+    }
+    if let ["stable-skin", key, name, _version] = parts.as_slice() {
+        let path = stable_skins::served(key, name).ok_or(StatusCode::NOT_FOUND)?;
         return serve_file(&path, req);
     }
     let files = state.files();

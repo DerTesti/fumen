@@ -1,16 +1,16 @@
 <p align="center">
-  <img src=".github/assets/banner.png" alt="Fumen, a beatmap library for osu!lazer" width="100%">
+  <img src=".github/assets/home.webp" alt="Fumen's home page: the last play with its score, the week as a playfield and this session" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/DerTesti/fumen/releases/latest"><img src="https://img.shields.io/github/v/release/DerTesti/fumen?style=flat-square&color=8b7cff&label=version" alt="Latest version"></a>
-  <a href="https://fumen.dertesti.dev"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffumen.dertesti.dev%2Fapi%2Fstats&query=%24.users&label=players%20this%20month&style=flat-square&color=8b7cff" alt="Players this month"></a>
-  <a href="https://fumen.dertesti.dev"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffumen.dertesti.dev%2Fapi%2Fstats&query=%24.downloads&label=downloads&style=flat-square&color=8b7cff" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-8b7cff?style=flat-square" alt="Licence GPL-3.0"></a>
+  <a href="https://github.com/DerTesti/fumen/releases/latest"><img src="https://img.shields.io/github/v/release/DerTesti/fumen?style=flat-square&color=ff66ab&label=version" alt="Latest version"></a>
+  <a href="https://fumen.dertesti.dev"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffumen.dertesti.dev%2Fapi%2Fstats&query=%24.users&label=players%20this%20month&style=flat-square&color=ff66ab" alt="Players this month"></a>
+  <a href="https://fumen.dertesti.dev"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffumen.dertesti.dev%2Fapi%2Fstats&query=%24.downloads&label=downloads&style=flat-square&color=ff66ab" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-ff66ab?style=flat-square" alt="Licence GPL-3.0"></a>
 </p>
 
 <p align="center">
-  <a href="https://fumen.dertesti.dev/download/windows"><img src="https://img.shields.io/badge/Download_for_Windows-8b7cff?style=for-the-badge" alt="Download for Windows" height="36"></a>
+  <a href="https://fumen.dertesti.dev/download/windows"><img src="https://img.shields.io/badge/Download_for_Windows-ff66ab?style=for-the-badge" alt="Download for Windows" height="36"></a>
   &nbsp;
   <a href="https://fumen.dertesti.dev/linux"><img src="https://img.shields.io/badge/Linux_(testing)-2b2b2b?style=for-the-badge" alt="Linux, in testing" height="36"></a>
 </p>
@@ -33,7 +33,7 @@ Fumen reads the library osu!lazer already has and gives you a better way through
 
 <table>
   <tr>
-    <td width="58%"><img src=".github/assets/library.png" alt="The library"></td>
+    <td width="58%"><img src=".github/assets/library.webp" alt="The library"></td>
     <td>
       <h3>Find any map in a second</h3>
       Search the way osu! does: <code>keys=7 sr>4.5 status=loved played=no</code>. Filters, star ranges and smart collections are a click away, and the list stays smooth at twenty thousand difficulties.
@@ -44,10 +44,10 @@ Fumen reads the library osu!lazer already has and gives you a better way through
       <h3>Know a chart before you play it</h3>
       Every difficulty is read once: notes per second, the patterns in it, the hardest part, pp at any accuracy and, for osu!mania, an estimated dan and Etterna's MSD.
     </td>
-    <td width="58%"><img src=".github/assets/chart.png" alt="A chart's analysis"></td>
+    <td width="58%"><img src=".github/assets/chart.webp" alt="A chart's analysis"></td>
   </tr>
   <tr>
-    <td width="58%"><img src=".github/assets/playfield.png" alt="The playfield"></td>
+    <td width="58%"><img src=".github/assets/playfield.webp" alt="The playfield"></td>
     <td>
       <h3>Watch it, then practise it</h3>
       Any chart on the playfield at any rate, in your own lazer skin, for all four rulesets. Watch your replays with every judgement, or loop the hardest part with a metronome.
@@ -58,7 +58,7 @@ Fumen reads the library osu!lazer already has and gives you a better way through
       <h3>Your skills, from your first pass to today</h3>
       Every osu!mania pass is rated the way Etterna does it, in seven skillsets. A graph shows how each one grew, goals keep you on track and practice picks the next maps for you.
     </td>
-    <td width="58%"><img src=".github/assets/skills.png" alt="Skills over time"></td>
+    <td width="58%"><img src=".github/assets/skills.webp" alt="Skills over time"></td>
   </tr>
 </table>
 
@@ -69,7 +69,8 @@ Fumen reads the library osu!lazer already has and gives you a better way through
 | **Add maps in bulk.** Paste every link from a pool, add every map you've played, or take everything a search on the mirrors finds. | **Collections everywhere.** Smart ones from a search, into osu!lazer, as a `collection.db`, or in the cloud for your other PCs. |
 | **While you play.** A score page after every pass, live numbers through tosu, an OBS overlay and your heart rate. | **Scores in the cloud.** Your plays and replays from lazer and stable, safe on a new PC. Opt in, free. |
 | **Your week.** Sittings, time played, the skills that moved and the goals that got closer. | **Tournaments.** Map pools, matches straight from mp links, player stats and a stream overlay. |
-| **Library care.** Duplicates, broken files and what takes the space, deleted through lazer's own Delete. | **Your look.** Dark, OLED, Light and High contrast, in English or German. |
+| **Library care.** Duplicates, broken files and what takes the space, deleted through lazer's own Delete. | **Your look.** The new design or the classic one, in Dark, OLED, Light and High contrast, in English or German. |
+| **Sounds like osu!.** lazer's own clicks and typing sounds, if you want them. | **Feedback.** A button in the app sends what's broken or missing straight to me, with a screenshot if you like. |
 
 Everything else, in detail: [docs/FEATURES.md](docs/FEATURES.md).
 
@@ -128,9 +129,10 @@ docs/PLAN.md      the roadmap in detail
 
 <br>
 
-- **A start ping** to fumen.dertesti.dev: a random id made on your PC and the version, to count how many people use Fumen. The first start asks first, and Settings › About turns it off.
-- **Online features** (osu! login, map downloads from community mirrors, cloud) only after you accept their terms. Without them everything else works the same.
+- **Online features** (osu! login, map downloads from community mirrors, cloud) only after you accept their terms. Without them everything else works the same, and Settings › About turns them off again.
+- **With them on, a check at each start** whether this Fumen is blocked: a random id made on your PC, codes made from your computer's ids (the ids themselves never leave it) and the version. It also counts how many people use Fumen.
 - **Your osu! login** goes through fumen.dertesti.dev, because osu! only hands out tokens for an app's secret. The tokens stay on your PC (on Windows sealed so only your Windows user can read them).
+- **Feedback** only when you press Send: what you wrote, the pictures you attached and the details about your Fumen listed in that window.
 
 Details in the [privacy policy](https://fumen.dertesti.dev/privacy).
 
@@ -144,9 +146,11 @@ Fumen stands on a lot of great work, all under MIT:
 [rosu-pp](https://github.com/MaxOhn/rosu-pp) (through [rosu-pp-gemini](https://github.com/Raregendary/rosu-pp-gemini)) for star ratings and pp,
 [ManiaMapAnalyser](https://github.com/LeoBlackMT/osumania_map_analyser) for patterns and dans,
 [mania-tracker](https://github.com/aleju03/mania-hub) for the vibro detection, the mirrors [osu.direct](https://osu.direct), [nekoha.moe](https://mirror.nekoha.moe), [beatconnect.io](https://beatconnect.io), [sayobot.cn](https://osu.sayobot.cn), [catboy.best](https://catboy.best).
+The app's sounds are [osu!lazer's](https://github.com/ppy/osu-resources) (ppy), under CC BY-NC 4.0.
 The full list is in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 And also **big thanks** to [t1ggydev](https://github.com/t1ggydev) for his great work on the osu!standard skill page!
+
 ## Licence
 
 Fumen is free software under the [GPL-3.0 or later](LICENSE): use it, change it and pass it on, as long as what you pass on stays under the same licence. Parts from other projects keep their own licences ([LICENSES](LICENSES)). A fork is welcome, under another name.

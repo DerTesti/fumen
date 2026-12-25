@@ -4,15 +4,15 @@ export const shell: Record<string, string> = {
   "Updating library…": "Bibliothek wird aktualisiert…",
   "Library updated": "Bibliothek aktualisiert",
   "Couldn't update the library: {error}": "Die Bibliothek ließ sich nicht aktualisieren: {error}",
-  "Search…": "Suchen…",
   "Search the library": "Bibliothek durchsuchen",
   "Clear search": "Suche leeren",
   "New collection": "Neue Sammlung",
   Minimise: "Minimieren",
   Maximise: "Maximieren",
   Restore: "Verkleinern",
-  "Expand sidebar": "Seitenleiste ausklappen",
-  "Collapse sidebar": "Seitenleiste einklappen",
+  "Hide collections": "Sammlungen ausblenden",
+  "Whole library": "Ganze Bibliothek",
+  "In Fumen": "In Fumen",
 
   // updates in the sidebar
   "Downloading {version}": "Lade {version} herunter",
@@ -48,12 +48,11 @@ export const shell: Record<string, string> = {
 
   // profile and library state
   "osu! player": "osu!-Profil",
-  "Adding beatmaps · {progress}": "Beatmaps werden hinzugefügt · {progress}",
-  "Downloading and importing into osu!lazer · click to show": "Download und Import in osu!lazer · klicken zum Anzeigen",
-  "Updating · {pct}%": "Aktualisiere · {pct} %",
-  "Analysing charts · {pct}%": "Analysiere Charts · {pct} %",
+  "Adding beatmaps, {progress}": "Beatmaps werden hinzugefügt, {progress}",
+  "Downloading and importing into osu!lazer, click to show": "Download und Import in osu!lazer, klicken zum Anzeigen",
+  "Updating, {pct}%": "Aktualisiere, {pct} %",
+  "Analysing charts, {pct}%": "Analysiere Charts, {pct} %",
   "Reading every difficulty once, for pattern search": "Liest jeden Schwierigkeitsgrad einmal, für die Pattern-Suche",
-  "No library yet": "Noch keine Bibliothek",
 
   // accent colours
   Violet: "Violett",

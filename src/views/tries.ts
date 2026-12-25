@@ -15,6 +15,7 @@ import { store } from "../lib/store";
 import type { ChartData, MapRow } from "../lib/types";
 import { claimContentArt } from "../player";
 import { icon } from "../ui/icons";
+import { resultHero, partsEdge, type Part } from "../ui/result";
 import { toast } from "../ui/controls";
 import { openSet } from "./actions";
 import { pulseSection } from "./pulse";
@@ -110,33 +111,33 @@ export class TriesView {
     const unicode = store.prefs.unicode;
     const title = set ? displayTitle(set, unicode) : t("A difficulty that isn't in the library");
     const artist = set ? displayArtist(set, unicode) : "";
-    const kicker = [OUTCOME[a.outcome](), relativeTime(a.ended)].join(" · ");
+    const pass = a.outcome === "pass";
+    const g = rankInfo(rankNumber(a.rank));
+    const got = progress(a);
+    const at = duration(a.failedAt ?? a.reached);
+    // without the map's length the time is all there is to show
+    const how = pass ? t("Passed") : got === null ? OUTCOME[a.outcome]() : a.outcome === "fail" ? t("Failed at {at}", { at }) : t("Left at {at}", { at });
+    const colour = a.outcome === "fail" ? "var(--danger)" : "var(--warning)";
     this.el.innerHTML = `
-      <div class="set-hero score-hero">
-        <div class="set-hero-art${set?.bg ? "" : " img-missing"}">${set?.bg ? `<img src="${thumbUrl(set.bg, 1280)}" alt="" decoding="async" />` : ""}</div>
-        <div class="set-hero-scrim"></div>
-        ${canGoBack() ? `<button class="icon-btn set-back on-image score-back" type="button" data-tip="${t("Back")}" aria-label="${t("Back")}">${icon("arrow-left")}</button>` : ""}
-        <div class="set-hero-text score-hero-text">
-          <div class="label-caps set-kicker">${esc(kicker)}</div>
-          <h1 class="set-title score-title">${esc(title)}</h1>
-          <div class="set-artist">${esc([artist, map ? `[${map.version}]` : ""].filter(Boolean).join(" "))}</div>
-          <div class="meta-line set-meta">
-            ${map ? srChip(map.sr) : ""}
-            ${a.mods ? `<span>${esc(a.mods)}</span>` : ""}
-            ${a.rate !== 1 ? `<span class="num">${fixed(a.rate, 2)}×</span>` : ""}
-          </div>
-        </div>
-        <div class="score-result">${this.result(a)}</div>
-      </div>
-      <div class="set-body score-body">
-        <div class="score-line">
-          <div class="score-counts">${this.counts()}</div>
-          <div class="score-facts num">
-            <span><i>${t("Accuracy")}</i><b>${pct(a.accuracy)}</b></span>
-            <span><i>${t("Misses")}</i><b>${num(a.misses)}</b></span>
-            <span><i>${t("Combo")}</i><b>${num(a.maxCombo)}x</b></span>
-          </div>
-        </div>
+      ${resultHero({
+        art: set?.bg ? thumbUrl(set.bg, 1280) : null,
+        back: canGoBack(),
+        kicker: `${how}, ${relativeTime(a.ended)}`,
+        title,
+        line: [artist, map ? `[${map.version}]` : ""].filter(Boolean).join(" "),
+        meta: `
+          ${map ? srChip(map.sr) : ""}
+          ${a.mods ? `<b>${esc(a.mods)}</b>` : ""}
+          ${a.rate !== 1 ? `<span class="num">${fixed(a.rate, 2)}×</span>` : ""}`,
+        ring: pass ? { value: a.accuracy, label: g.label, color: g.color, mode: map?.mode } : { value: got ?? 0, label: got === null ? at : pct(got, 0), color: colour },
+        figures: [
+          { v: pct(a.accuracy), k: t("Accuracy") },
+          { v: `${num(a.maxCombo)}x`, k: t("Combo") },
+          { v: num(a.misses), k: t("Misses") },
+        ],
+      })}
+      <div class="res-body">
+        ${partsEdge(this.counts())}
         ${this.actions(a, map)}
         ${this.heatSection(a, map)}
         ${pulseSection(a.heart, this.data, a.rate)}
@@ -145,36 +146,15 @@ export class TriesView {
     claimContentArt(set?.bg ? thumbUrl(set.bg, 640) : null);
   }
 
-  /** a pass: its grade and accuracy; otherwise how far it got */
-  private result(a: Attempt): string {
-    if (a.outcome === "pass") {
-      const g = rankInfo(rankNumber(a.rank));
-      return `
-        <div class="score-grade" style="--c:${g.color}">${g.label}</div>
-        <div class="score-acc"><b class="num">${pct(a.accuracy)}</b><span class="score-delta">${t("Passed")}</span></div>`;
-    }
-    const p = progress(a);
-    const at = duration(a.failedAt ?? a.reached);
-    // without the map's length the time is all there is to show
-    const below = p === null ? OUTCOME[a.outcome]() : a.outcome === "fail" ? t("Failed at {at}", { at }) : t("Left at {at}", { at });
-    return `
-      <div class="score-acc">
-        <b class="num">${p === null ? at : pct(p, 0)}</b>
-        <span class="score-delta">${below}</span>
-      </div>`;
-  }
-
-  private counts(): string {
+  private counts(): Part[] {
     const c = tally(this.tries);
-    const chip = (label: string, n: number | string, colour: string) =>
-      `<span class="score-count" style="--c:${colour}"><i>${label}</i><b class="num">${typeof n === "number" ? num(n) : n}</b></span>`;
     return [
-      chip(t("Tries"), c.tries, "var(--t2)"),
-      c.pass ? chip(t("Passed"), c.pass, "var(--success)") : "",
-      c.fail ? chip(t("Failed"), c.fail, "var(--danger)") : "",
-      c.left ? chip(t("Left early"), c.left, "var(--warning)") : "",
-      c.furthest !== null && c.pass === 0 ? chip(t("Furthest"), pct(c.furthest, 0), "var(--accent-ink)") : "",
-    ].join("");
+      { label: t("Tries"), n: c.tries, color: "var(--t2)", apart: true },
+      ...(c.pass ? [{ label: t("Passed"), n: c.pass, color: "var(--success)" }] : []),
+      ...(c.fail ? [{ label: t("Failed"), n: c.fail, color: "var(--danger)" }] : []),
+      ...(c.left ? [{ label: t("Left early"), n: c.left, color: "var(--warning)" }] : []),
+      ...(c.furthest !== null && c.pass === 0 ? [{ label: t("Furthest"), n: 1, text: pct(c.furthest, 0), color: "var(--accent-ink)", apart: true }] : []),
+    ];
   }
 
   private actions(a: Attempt, map: MapRow | null): string {
@@ -194,7 +174,7 @@ export class TriesView {
   /** "1:12–1:25, Jumpstream, at 1.5×" */
   private spotWords(s: Section, rate: number): string {
     const pattern = this.data ? patternAt(this.data, s.a, s.b) : null;
-    return [`<span class="num">${duration(s.a)}–${duration(s.b)}</span>`, pattern ? esc(pattern) : "", rate !== 1 ? t("at {rate}×, the speed you played it", { rate: fixed(rate, 2) }) : ""].filter(Boolean).join(" · ");
+    return [`<span class="num">${duration(s.a)}–${duration(s.b)}</span>`, pattern ? esc(pattern) : "", rate !== 1 ? t("at {rate}×, the speed you played it", { rate: fixed(rate, 2) }) : ""].filter(Boolean).join(", ");
   }
 
   private seconds(): number {
@@ -216,9 +196,9 @@ export class TriesView {
     const total = seconds * 1000;
     const x = (ms: number) => ((Math.min(Math.max(ms, 0), total) / total) * 100).toFixed(3);
     const peak = d ? Math.max(1, ...d.analysis.density) : 1;
-    const bars = d ? d.analysis.density.map((v, i) => `<i style="left:${x(d.analysis.start + i * 1000)}%;height:${((v / peak) * 100).toFixed(1)}%"></i>`).join("") : "";
+    const bars = d ? d.analysis.density.map((v, i) => (v ? `<i style="left:${x(d.analysis.start + i * 1000)}%;height:${((v / peak) * 100).toFixed(1)}%"></i>` : "")).join("") : "";
     const heat = stopHeat(this.tries, seconds)
-      .map((h, i) => (h > 0.04 ? `<i style="left:${x(i * 1000)}%;width:${(100 / seconds).toFixed(3)}%;--h:${h.toFixed(3)}"></i>` : ""))
+      .map((h, i) => (h > 0.04 ? `<i style="left:${x(i * 1000)}%;width:${(100 / seconds).toFixed(3)}%;--v:${h.toFixed(3)}"></i>` : ""))
       .join("");
     const stops = this.tries
       .filter((o) => o.outcome !== "pass")
@@ -244,7 +224,7 @@ export class TriesView {
     return `
       <section class="section">
         <h2 class="section-title">${t("Where your tries end")}</h2>
-        <div class="score-graph tries-graph" aria-label="${t("Notes per second, with where the tries ended over it")}">
+        <div class="score-graph tries-graph" style="--w:${(100 / seconds).toFixed(4)}%" aria-label="${t("Notes per second, with where the tries ended over it")}">
           <div class="score-density">${bars}</div>
           <div class="tries-heat">${heat}</div>
           <div class="score-misses">${misses}</div>
@@ -266,11 +246,11 @@ export class TriesView {
             const p = a.outcome === "pass" ? 1 : progress(a);
             const g = a.outcome === "pass" ? rankInfo(rankNumber(a.rank)) : null;
             return `
-              <button class="score-session-row tries-row${a === focus ? " on" : ""}" type="button" data-id="${a.id ?? ""}">
+              <button class="score-session-row tries-row plate${a === focus ? " on" : ""}" type="button" data-id="${a.id ?? ""}">
                 <span class="tries-outcome ${a.outcome}">${g ? `<span class="grade" style="--c:${g.color}">${g.label}</span>` : esc(OUTCOME[a.outcome]())}</span>
                 <span class="tries-progress" aria-label="${p === null ? "" : pct(p, 0)}"><i style="width:${((p ?? 0) * 100).toFixed(1)}%"></i></span>
                 <span class="num">${pct(a.accuracy)}</span>
-                <span class="tries-misses num">${tn(a.misses, "{n} miss", "{n} misses")}${a.mods ? ` · ${esc(a.mods)}` : ""}${a.heart ? ` · <span class="tries-pulse" data-tip="${t("Your pulse on average")}">${icon("heart-fill")}${Math.round(a.heart.avg)}</span>` : ""}</span>
+                <span class="tries-misses num"><span>${tn(a.misses, "{n} miss", "{n} misses")}</span>${a.mods ? `<span>${esc(a.mods)}</span>` : ""}${a.heart ? `<span class="tries-pulse" data-tip="${t("Your pulse on average")}">${icon("heart-fill")}${Math.round(a.heart.avg)}</span>` : ""}</span>
                 <span class="num score-session-when">${relativeTime(a.ended)}</span>
               </button>`;
           })
@@ -279,7 +259,7 @@ export class TriesView {
   }
 
   private click(target: Element): void {
-    if (target.closest(".score-back")) return back();
+    if (target.closest(".res-back")) return back();
     const row = target.closest<HTMLElement>(".tries-row");
     if (row?.dataset.id) {
       this.focusId = Number(row.dataset.id);

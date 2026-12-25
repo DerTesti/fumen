@@ -111,11 +111,11 @@ fn walk(dir: &Path, prefix: &str, depth: usize, out: &mut Vec<String>) {
     }
 }
 
-fn hex(s: &str) -> String {
+pub fn hex(s: &str) -> String {
     s.bytes().map(|b| format!("{b:02x}")).collect()
 }
 
-fn unhex(s: &str) -> Option<String> {
+pub fn unhex(s: &str) -> Option<String> {
     if s.len() % 2 != 0 {
         return None;
     }
@@ -128,7 +128,11 @@ fn unhex(s: &str) -> Option<String> {
 pub fn served(files: &paths::Files, key: &str, hex_name: &str) -> Option<PathBuf> {
     let rel = files.stable.keys.get(key)?;
     let dir = files.stable.songs.join(rel).parent()?.to_path_buf();
-    let name = unhex(hex_name)?;
+    inside(dir, &unhex(hex_name)?)
+}
+
+/// A file by its name in a folder ("sb/x.png"), `None` for names that lead out of it.
+pub fn inside(dir: PathBuf, name: &str) -> Option<PathBuf> {
     let mut path = dir;
     for part in name.split('/') {
         if part.is_empty() || part == "." || part == ".." || part.contains(['\\', ':']) {

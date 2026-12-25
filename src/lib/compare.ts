@@ -172,11 +172,11 @@ export function endCompare(): void {
   set(null);
 }
 
-/** "Reading their plays · 12 of 70" */
+/** "Reading their plays, 12 of 70" */
 export function progressText(p: CompareProgress | null): string {
   if (!p || p.stage === "player") return t("Finding the player on osu!");
-  if (p.stage === "scores") return t("Reading their plays from osu! · {done} of {total}", { done: num(p.done), total: num(p.total) });
-  return t("Reading the charts · {done} of {total}", { done: num(p.done), total: num(p.total) });
+  if (p.stage === "scores") return t("Reading their plays from osu!, {done} of {total}", { done: num(p.done), total: num(p.total) });
+  return t("Reading the charts, {done} of {total}", { done: num(p.done), total: num(p.total) });
 }
 
 /** 0–1 along the whole comparison: osu! first, then the charts. */

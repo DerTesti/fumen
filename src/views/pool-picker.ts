@@ -14,7 +14,7 @@
  * it), an empty one what's like the other maps of its kind at the slot's star rating (to fill it
  * in their spirit); with nothing to go by, the nearest star ratings come first. */
 import { api, asApiError, osuCoverUrl, thumbUrl } from "../lib/api";
-import { bpm, displayTitle, duration, esc, num, srChip } from "../lib/format";
+import { bpm, displayTitle, duration, esc, num, spans, srChip } from "../lib/format";
 import { t, tn } from "../lib/i18n";
 import {
   fitsPool, kindInfo, kindOfSlot, poolById, poolRuleset, pools, poolSlot, rateOf, setPoolSlot, setPoolSlotOnline, slotChart, slotCodes, slotMapIdx,
@@ -260,7 +260,7 @@ export function openSlotPicker(poolId: string, slot: string): void {
         <span class="slot-code" style="--k:${info.color}">${esc(slot)}</span>
         <div>
           <div class="dialog-title" id="pick-title">${t("A map for {slot}", { slot: esc(slot) })}</div>
-          <div class="pick-sub num">${esc(poolRuleset(pool))} · ${esc(info.name)}${kind.mods.length ? ` · ${esc(kind.mods.join(""))}` : ""}${target !== null ? ` · ${t("around {sr}★", { sr: target.toFixed(2) })}` : ""}${ref ? ` · ${esc(ref.label)}` : ""}</div>
+          <div class="pick-sub facts num">${spans([esc(poolRuleset(pool)), esc(info.name), esc(kind.mods.join("")), target !== null ? t("around {sr}★", { sr: target.toFixed(2) }) : "", ref ? esc(ref.label) : ""])}</div>
         </div>
       </div>
       <div class="pick-tools">
@@ -278,10 +278,11 @@ export function openSlotPicker(poolId: string, slot: string): void {
       <div class="pick-foot"><span class="pick-count num"></span><button class="btn btn-ghost" type="button" data-act="cancel">${t("Cancel")}</button></div>
     </div>`;
   const list = bd.querySelector<HTMLElement>(".pick-list")!;
+  list.addEventListener("load", (e) => (e.target as Element).classList?.add("loaded"), true);
   const input = bd.querySelector<HTMLInputElement>(".pick-search input")!;
   const count = bd.querySelector<HTMLElement>(".pick-count")!;
 
-  /** "84% alike · harder" against the slot's reference */
+  /** "84% alike, harder" against the slot's reference */
   const alikeText = (l: Likeness | null, b: Pick<MapRow, "mode" | "shares">): string[] => {
     if (!l || !ref) return [];
     return [`<b>${t("{pct}% alike", { pct: Math.round(l.score * 100) })}</b>`, ...differences(ref, b, l, 1)];
@@ -302,9 +303,9 @@ export function openSlotPicker(poolId: string, slot: string): void {
       <span class="t-art${bg ? "" : " img-missing"}">${bg ? `<img src="${thumbUrl(bg, 160)}" alt="" loading="lazy" decoding="async">` : ""}</span>
       <div class="pick-text">
         <div class="t-title">${esc(displayTitle(set, store.prefs.unicode))}</div>
-        <div class="t-sub">${esc(m.version)} · ${esc(set.creator)}</div>
+        <div class="t-sub">${spans([esc(m.version), esc(set.creator)])}</div>
       </div>
-      <span class="pick-facts num">${facts.filter(Boolean).join(" · ")}${where ? ` · <b>${t("in {slot}", { slot: esc(where) })}</b>` : ""}</span>
+      <span class="pick-facts facts num">${spans([...facts, where ? `<b>${t("in {slot}", { slot: esc(where) })}</b>` : ""])}</span>
       <span class="pick-sr" data-tip="${pool.mode === 3 || !kind.mods.length ? "" : t("Without mods; the pool shows it with them")}">${srChip(sr)}</span>
     </div>`;
   };
@@ -410,9 +411,9 @@ export function openSlotPicker(poolId: string, slot: string): void {
             <span class="t-art"><img src="${osuCoverUrl(set.id)}" alt="" loading="lazy" decoding="async"></span>
             <div class="pick-text">
               <div class="t-title">${esc(title)}</div>
-              <div class="t-sub">${busy ? t("Getting its chart from the mirrors…") : `${esc(m.version)} · ${esc(set.creator)}`}</div>
+              <div class="t-sub">${busy ? t("Getting its chart from the mirrors…") : spans([esc(m.version), esc(set.creator)])}</div>
             </div>
-            <span class="pick-facts num">${[...facts.filter(Boolean), mark].filter(Boolean).join(" · ")}</span>
+            <span class="pick-facts facts num">${spans([...facts, mark])}</span>
             <span class="pick-sr" data-tip="${kind.mods.length ? t("Without mods; the pool shows it with them") : ""}">${srChip(m.sr)}</span>
           </div>`;
         })

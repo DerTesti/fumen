@@ -93,7 +93,7 @@ export interface Style {
 }
 
 export const TAU = Math.PI * 2;
-export const FONT = `"Instrument Sans", ui-sans-serif, system-ui, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif`;
+export const FONT = `"Nunito", ui-sans-serif, system-ui, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif`;
 export { css };
 
 /** Bars low to high, or with `mirror` the bass in the middle and the highs to both sides. */
@@ -328,6 +328,6 @@ export function text(
 
 /** Title and artist, centred at x, the title's baseline at y. */
 export function titleBlock(f: VisFrame, x: number, y: number, size: number, align: CanvasTextAlign = "center", maxW = f.w * 0.8): void {
-  text(f.c, f.meta.title, x, y, size, { weight: 700, color: "rgba(255,255,255,.95)", align, maxW });
-  text(f.c, f.meta.artist, x, y + size * 0.95, size * 0.57, { weight: 500, color: "rgba(255,255,255,.62)", align, maxW });
+  text(f.c, f.meta.title, x, y, size, { weight: 900, color: "#fff", align, maxW });
+  text(f.c, f.meta.artist, x, y + size * 0.95, size * 0.57, { weight: 700, color: "rgba(255,255,255,.72)", align, maxW });
 }

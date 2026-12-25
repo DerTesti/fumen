@@ -34,7 +34,9 @@ export function entriesSince(seen: string, current: string, list: ChangelogEntry
 /** An entry's lines in the current language. */
 export const linesOf = (e: ChangelogEntry): string[] => (lang === "de" && e.de.length ? e.de : e.en);
 
-function seenVersion(): string | null {
+/** The version Fumen last ran here, null when it never did (or only before 1.3.10). This start's own is
+ * noted by newSinceLastRun. */
+export function seenVersion(): string | null {
   try {
     return localStorage.getItem(SEEN_KEY);
   } catch {

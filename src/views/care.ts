@@ -11,12 +11,13 @@
 import { asApiError, onCareProgress, thumbUrl } from "../lib/api";
 import { careReport, knownCare } from "../lib/care-data";
 import {
-  bytes, displayArtist, displayTitle, esc, MODE_SHORT, num, pct, relativeTime, statusLabel,
+  bytes, displayArtist, displayTitle, esc, MODE_SHORT, num, pct, relativeTime, spans, statusLabel,
 } from "../lib/format";
 import { events, store } from "../lib/store";
 import type { Broken, CareReport, DupeGroup, DupeSet } from "../lib/types";
 import { attachSegIndicator, openMenu, type MenuEntry } from "../ui/controls";
 import { icon } from "../ui/icons";
+import { arrive } from "../ui/motion";
 import { openSet } from "./actions";
 import { openDeleteWindow } from "./delete-window";
 import { lower, t, tn } from "../lib/i18n";
@@ -89,11 +90,12 @@ export class CareView {
     this.el.className = "view care-view";
     this.el.innerHTML = `
       <header class="view-head care-head">
-        <div class="care-head-text">
+        <div>
           <h1 class="view-title">${t("Library care")}</h1>
           <div class="view-sub care-sub meta-line num"></div>
+          <div class="figures care-figures"></div>
         </div>
-        <div class="care-head-tools">
+        <div class="view-tools">
           <button class="btn btn-ghost btn-sm care-refresh" type="button">${icon("refresh")}<span>${t("Measure again")}</span></button>
           <button class="btn btn-sm care-clean" type="button">${icon("trash")}<span>${t("Clean up")}</span>${icon("chevron-down")}</button>
         </div>
@@ -189,7 +191,7 @@ export class CareView {
     const total = e.reduce((s, x) => s + x.size, 0);
     const lazer = cached.lazerSize;
     const stable = cached.stableSize;
-    sub.innerHTML = [tn(e.length, "{n} set", "{n} sets"), lazer ? t("{size} in osu!lazer", { size: bytes(lazer) }) : "", stable ? t("{size} in osu!stable", { size: bytes(stable) }) : ""]
+    sub.innerHTML = [lazer ? t("{size} in osu!lazer", { size: bytes(lazer) }) : "", stable ? t("{size} in osu!stable", { size: bytes(stable) }) : ""]
       .filter(Boolean)
       .map((w) => `<span>${w}</span>`)
       .join("");
@@ -197,11 +199,10 @@ export class CareView {
       body.innerHTML = `<div class="empty-state care-empty">${icon("folder")}<div class="empty-title">${t("Nothing to measure yet")}</div><div class="empty-sub">${t("Library care looks at your sets once the library has been read.")}</div></div>`;
       return;
     }
+    this.el.querySelector(".care-figures")!.innerHTML = this.tiles(total);
     body.innerHTML = `
-      <div class="hist-tiles care-tiles">${this.tiles(total)}</div>
-      <section class="panel care-split">
-        <div class="panel-head">
-          <div class="label-caps">${t("Where it goes")}</div>
+      <section class="care-split" aria-label="${t("Where it goes")}">
+        <div class="care-split-by">
           <div class="seg-pill care-groups" role="tablist" aria-label="${t("Split by")}">
             <button type="button" data-group="kind">${t("Files")}</button>
             <button type="button" data-group="ruleset">${t("Ruleset")}</button>
@@ -236,7 +237,7 @@ export class CareView {
     const el = this.el.querySelector<HTMLElement>(".care-progress");
     if (!el) return;
     const p = this.progress;
-    el.textContent = p && p.total > 0 ? t("Measuring files · {done} of {total}", { done: num(p.done), total: num(p.total) }) : t("Measuring the library");
+    el.textContent = p && p.total > 0 ? t("Measuring files, {done} of {total}", { done: num(p.done), total: num(p.total) }) : t("Measuring the library");
   }
 
   /** `total`: the sets' sizes added up (a file two sets share counts for both) */
@@ -251,8 +252,8 @@ export class CareView {
     return [
       // a file two sets share is on disk once
       tile(t("On disk"), bytes(cached!.lazerSize + cached!.stableSize), tn(e.length, "{n} set", "{n} sets")),
-      tile(t("Never played"), bytes(sum(never)), `${tn(never.length, "{n} set", "{n} sets")} · ${share(sum(never))}`),
-      tile(t("Videos"), bytes(sum(videos, (x) => x.kinds[1])), `${tn(videos.length, "in {n} set", "in {n} sets")} · ${share(sum(videos, (x) => x.kinds[1]))}`),
+      tile(t("Never played"), bytes(sum(never)), spans([tn(never.length, "{n} set", "{n} sets"), share(sum(never))])),
+      tile(t("Videos"), bytes(sum(videos, (x) => x.kinds[1])), spans([tn(videos.length, "in {n} set", "in {n} sets"), share(sum(videos, (x) => x.kinds[1]))])),
       tile(t("Not played in a year"), bytes(sum(stale)), tn(stale.length, "{n} set", "{n} sets")),
     ].join("");
   }
@@ -297,17 +298,16 @@ export class CareView {
     const deletable = this.group !== "kind";
     this.legend = list.map(([name, p]) => ({ name, sets: p.members.filter((x) => !x.stable).map((x) => x.set) }));
     el.innerHTML = `
-      <div class="care-bar">${list
-        .map(([name, p], i) => `<i style="flex-grow:${p.size};background:${COLOURS[i % COLOURS.length]}" data-tip="${esc(name)} · ${bytes(p.size)}"></i>`)
+      <div class="edge care-bar">${list
+        .map(([name, p], i) => `<i style="flex:${(p.size / total).toFixed(5)} 0 6px;--c:${COLOURS[i % COLOURS.length]}" data-tip="${esc(name)}, ${bytes(p.size)}"></i>`)
         .join("")}</div>
       <div class="care-legend">${list
         .map(
           ([name, p], i) => `
           <div class="care-leg${deletable && this.legend[i].sets.length ? " can-delete" : ""}"${p.tip ? ` data-tip="${esc(p.tip)}"` : ""}>
-            <i style="background:${COLOURS[i % COLOURS.length]}"></i>
-            <span class="care-leg-name">${esc(name)}</span>
+            <span class="care-leg-name"><i style="--c:${COLOURS[i % COLOURS.length]}"></i>${esc(name)}</span>
             <b class="num">${bytes(p.size)}</b>
-            <span class="care-leg-sub num">${percent(p.size / total)} · ${this.group === "kind" ? tn(p.sets, "in {n} set", "in {n} sets") : tn(p.sets, "{n} set", "{n} sets")}</span>
+            <span class="care-leg-sub num"><span>${percent(p.size / total)}</span><span>${this.group === "kind" ? tn(p.sets, "in {n} set", "in {n} sets") : tn(p.sets, "{n} set", "{n} sets")}</span></span>
             ${deletable && this.legend[i].sets.length ? `<button class="icon-btn care-leg-del" type="button" data-leg="${i}" aria-label="${t("Delete these sets in osu!lazer")}" data-tip="${t("Delete these in osu!lazer…")}">${icon("trash")}</button>` : ""}
           </div>`,
         )
@@ -365,11 +365,11 @@ export class CareView {
     const set = snap.sets[x.set];
     const unicode = store.prefs.unicode;
     const diffs = set.maps.length;
-    const sub = [RULESET_NAMES[x.ruleset], tn(diffs, "{n} difficulty", "{n} difficulties"), displayArtist(set, unicode), x.stable ? "osu!stable" : ""].filter(Boolean).map(esc).join(" · ");
+    const sub = [RULESET_NAMES[x.ruleset], tn(diffs, "{n} difficulty", "{n} difficulties"), displayArtist(set, unicode), x.stable ? "osu!stable" : ""].filter(Boolean).map((w) => `<span>${esc(w)}</span>`).join("");
     const when = x.played > 1 ? t("played {when}", { when: relativeTime(x.played) }) : set.added ? t("added {when}", { when: relativeTime(set.added) }) : "";
     const video = x.kinds[1];
     return `
-      <div class="crow" data-i="${i}" role="button" tabindex="0">
+      <div class="crow plate" data-i="${i}" role="button" tabindex="0">
         ${this.pick(x.stable ? null : set.id)}
         <span class="t-art${set.bg ? "" : " img-missing"}">${set.bg ? `<img src="${thumbUrl(set.bg, 160)}" alt="" loading="lazy" decoding="async" />` : ""}</span>
         <div class="prow-text"><div class="t-title">${esc(displayTitle(set, unicode))}</div><div class="t-sub">${sub}</div></div>
@@ -466,10 +466,10 @@ export class CareView {
     const title = set ? displayTitle(set, unicode) : s.title;
     const bg = set?.bg ?? s.bg;
     return `
-      <div class="crow dupe-row${idx === undefined ? " off" : ""}"${idx !== undefined ? ` data-set="${idx}" role="button" tabindex="0"` : ""}>
+      <div class="crow plate dupe-row${idx === undefined ? " off" : ""}"${idx !== undefined ? ` data-set="${idx}" role="button" tabindex="0"` : ""}>
         ${this.pick(idx !== undefined && s.source === "lazer" ? s.id : null)}
         <span class="t-art${bg ? "" : " img-missing"}">${bg ? `<img src="${thumbUrl(bg, 160)}" alt="" loading="lazy" decoding="async" />` : ""}</span>
-        <div class="prow-text"><div class="t-title">${esc(title)}</div><div class="t-sub">${sub.join(" · ")}</div>${issues.map((b) => `<div class="broken-line">${issue(b, s)}</div>`).join("")}</div>
+        <div class="prow-text"><div class="t-title">${esc(title)}</div><div class="t-sub">${sub.map((w) => `<span>${w}</span>`).join("")}</div>${issues.map((b) => `<div class="broken-line">${issue(b, s)}</div>`).join("")}</div>
         <span class="crow-video"></span>
         <b class="crow-size num">${bytes(size)}</b>
         <span class="crow-when">${when}</span>
@@ -492,7 +492,7 @@ export class CareView {
     if (!n) return;
     const size = new Map(cached.sets.map((s) => [s.id, s.size]));
     const total = [...this.picked].reduce((s, id) => s + (size.get(id) ?? 0), 0);
-    bar.querySelector(".care-act-text")!.textContent = `${tn(n, "{n} set picked", "{n} sets picked")} · ${bytes(total)}`;
+    bar.querySelector(".care-act-text")!.textContent = `${tn(n, "{n} set picked", "{n} sets picked")}, ${bytes(total)}`;
   }
 
   private togglePicks(ids: string[], on: boolean): void {
@@ -528,7 +528,7 @@ export class CareView {
       const size = list.reduce((s, x) => s + x.size, 0);
       return {
         label,
-        hint: list.length ? `${num(list.length)} · ${bytes(size)}` : t("none"),
+        hint: list.length ? `${num(list.length)}, ${bytes(size)}` : t("none"),
         disabled: !list.length,
         action: () => openDeleteWindow({ what, sets: list.map((x) => x.set) }),
       };
@@ -601,14 +601,16 @@ export class CareView {
       const group = target.closest<HTMLElement>(".care-groups [data-group]");
       if (group) {
         this.group = group.dataset.group as Group;
-        return this.renderSplit();
+        this.renderSplit();
+        return void arrive(this.el.querySelector<HTMLElement>(".care-split-body")!);
       }
       const tab = target.closest<HTMLElement>(".care-tabs [data-tab]");
       if (tab) {
         if (this.tab === tab.dataset.tab) return;
         this.tab = tab.dataset.tab as Tab;
         this.shownRows = PAGE;
-        return this.renderList();
+        this.renderList();
+        return void arrive(this.el.querySelector<HTMLElement>(".care-list")!);
       }
       if (target.closest(".care-more")) {
         this.shownRows += PAGE;
@@ -693,7 +695,7 @@ function issue(b: Broken, s: DupeSet): string {
         : song
           ? t("Song {name} isn't audio", { name })
           : t("Background {name} isn't an image", { name });
-  const of = b.what !== "files" && s.maps > 1 ? ` · ${b.count === s.maps ? t("every difficulty") : t("{n} of {total} difficulties", { n: num(b.count), total: num(s.maps) })}` : "";
+  const of = b.what !== "files" && s.maps > 1 ? `, ${b.count === s.maps ? t("every difficulty") : t("{n} of {total} difficulties", { n: num(b.count), total: num(s.maps) })}` : "";
   return `<b>${b.how === "missing" ? t("Missing") : t("Broken")}</b> ${text}${of}`;
 }
 
@@ -704,5 +706,5 @@ const snapId = (i: number): string => store.snap!.sets[i].id;
 const percent = (v: number): string => (v > 0 && v < 0.005 ? `<${pct(0.01, 0)}` : pct(v, 0));
 
 function tile(k: string, v: string, sub: string): string {
-  return `<div class="panel hist-tile"><span class="tile-k">${k}</span><b class="tile-v num">${v}</b><span class="tile-s">${sub}</span></div>`;
+  return `<div class="figure"><span class="figure-k">${k}</span><b class="figure-v num">${v}</b><span class="figure-s">${sub}</span></div>`;
 }

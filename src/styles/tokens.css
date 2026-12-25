@@ -1,152 +1,174 @@
 /* ===========================================================================
-   Tokens — Kodama design language: dark, one accent, surfaces separated by
-   brightness steps instead of lines. Themes only override these values.
+   Tokens. Every page has a hue (--h, set by ui/theme.ts), and the greys are
+   tinted with it, so a page is one colour family from the background up to the
+   buttons. Themes only override these values.
    =========================================================================== */
 
 @font-face {
-  font-family: "Instrument Sans";
-  src: url(/fonts/instrument-sans-latin.woff2) format("woff2-variations"),
-       url(/fonts/instrument-sans-latin.woff2) format("woff2");
-  font-weight: 400 700; font-style: normal; font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Instrument Sans";
-  src: url(/fonts/instrument-sans-latin-ext.woff2) format("woff2-variations"),
-       url(/fonts/instrument-sans-latin-ext.woff2) format("woff2");
-  font-weight: 400 700; font-style: normal; font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-family: "Nunito";
+  src: url(/fonts/nunito.woff) format("woff-variations"), url(/fonts/nunito.woff) format("woff");
+  font-weight: 400 1000; font-style: normal; font-display: swap;
 }
 
-/* registered → an accent change glides across the whole app */
-@property --accent     { syntax: "<color>"; inherits: true; initial-value: #8b7cff; }
-@property --accent-ink { syntax: "<color>"; inherits: true; initial-value: #c9c1ff; }
+@property --accent     { syntax: "<color>"; inherits: true; initial-value: #66ffd9; }
+@property --accent-ink { syntax: "<color>"; inherits: true; initial-value: #a3ffe8; }
+/* how far a bar has filled up since its page opened (ui/motion.ts) */
+@property --fill       { syntax: "<number>"; inherits: true; initial-value: 1; }
 
 :root {
   color-scheme: dark;
 
-  /* surface ladder: each level a fixed, slightly lighter grey */
-  --bg-base:     #0d0d0d;
-  --bg-surface:  #141414;
-  --bg-elevated: #1c1c1c;
-  --bg-hover:    #222222;
-  --surface-1:   #1c1c1c;
-  --surface-2:   #313131;
-  --surface-3:   #3c3c3c;
+  /* the page's hue, and how much of it the greys take (0 to 1, less for grey covers) */
+  --h: 333;
+  --s: 1;
 
-  /* what tints surfaces: white on the dark themes, black on the light one (rgb channels) */
+  /* surfaces, dark to light */
+  --bg-base:     hsl(var(--h) calc(var(--s) * 20%) 8%);
+  --bg-bar:      hsl(var(--h) calc(var(--s) * 18%) 11.5%);
+  --bg-surface:  hsl(var(--h) calc(var(--s) * 17%) 13%);
+  --bg-elevated: hsl(var(--h) calc(var(--s) * 16%) 17%);
+  --bg-hover:    hsl(var(--h) calc(var(--s) * 16%) 21%);
+  --surface-1:   hsl(var(--h) calc(var(--s) * 16%) 15%);
+  --surface-2:   hsl(var(--h) calc(var(--s) * 15%) 24%);
+  --surface-3:   hsl(var(--h) calc(var(--s) * 14%) 31%);
+  /* the well a control sits in */
+  --bg-well:     hsl(var(--h) calc(var(--s) * 20%) 6.5%);
+
   --ink: 255 255 255;
   --ink-inverse: 0 0 0;
 
-  /* lines — sparingly */
-  --stroke:     rgba(255, 255, 255, .082);
-  --stroke-dim: rgba(255, 255, 255, .050);
-  --stroke-med: rgba(255, 255, 255, .145);
+  --stroke:     rgb(var(--ink) / .10);
+  --stroke-dim: rgb(var(--ink) / .065);
+  --stroke-med: rgb(var(--ink) / .18);
 
-  /* state fills (transparent → work over any background) */
-  --fill-subtle: rgba(255, 255, 255, .055);
-  --fill-mod:    rgba(255, 255, 255, .093);
-  --fill-strong: rgba(255, 255, 255, .14);
+  --fill-subtle: rgb(var(--ink) / .06);
+  --fill-mod:    rgb(var(--ink) / .105);
+  --fill-strong: rgb(var(--ink) / .165);
 
-  /* text hierarchy through opacity only */
-  --t1: rgba(255, 255, 255, .886);
-  --t2: rgba(255, 255, 255, .544);
-  --t3: rgba(255, 255, 255, .373);
-  --t4: rgba(255, 255, 255, .200);
-  --tint-hover: color-mix(in srgb, var(--t1) 8%, transparent);
-  --tint-press: color-mix(in srgb, var(--t1) 14%, transparent);
+  --t1: hsl(var(--h) calc(var(--s) * 35%) 97%);
+  --t2: hsl(var(--h) calc(var(--s) * 16%) 76%);
+  --t3: hsl(var(--h) calc(var(--s) * 11%) 60%);
+  --t4: hsl(var(--h) calc(var(--s) * 10%) 40%);
+  --tint-hover: rgb(var(--ink) / .07);
+  --tint-press: rgb(var(--ink) / .13);
 
-  /* accent: one colour, everything else is mixed from it (set at runtime) */
-  --accent: #8b7cff;
-  --accent-ink: #c9c1ff;
-  --on-accent: #0b0c0e;
-  --accent-dim:       color-mix(in srgb, var(--accent) 9%, transparent);
-  --accent-dim-hover: color-mix(in srgb, var(--accent) 15%, transparent);
-  --accent-soft:      color-mix(in srgb, var(--accent) 20%, transparent);
-  --accent-line:      color-mix(in srgb, var(--accent) 45%, transparent);
+  /* the page's colour at full strength */
+  --accent: #ff66ab;
+  --accent-ink: #ffa3cc;
+  --on-accent: #1c0a12;
+  --accent-dim:       color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-dim-hover: color-mix(in srgb, var(--accent) 19%, transparent);
+  --accent-soft:      color-mix(in srgb, var(--accent) 26%, transparent);
+  --accent-line:      color-mix(in srgb, var(--accent) 60%, transparent);
 
-  /* status: one colour per role */
-  --danger:  #ff7070;
-  --success: #6bdf96;
-  --warning: #f0b429;
-  --info:    #64b5f6;
-  --danger-soft:  color-mix(in srgb, var(--danger) 12%, transparent);
-  --success-soft: color-mix(in srgb, var(--success) 12%, transparent);
-  --warning-soft: color-mix(in srgb, var(--warning) 12%, transparent);
+  --danger:  #ff6b6b;
+  --success: #a6e85a;
+  --warning: #ffc552;
+  --info:    #66ccff;
+  --danger-soft:  color-mix(in srgb, var(--danger) 16%, transparent);
+  --success-soft: color-mix(in srgb, var(--success) 14%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 14%, transparent);
 
-  --placeholder-gradient: linear-gradient(135deg, #1d1c24, #121116);
+  --placeholder-gradient: linear-gradient(var(--surface-2), var(--surface-2));
 
-  /* form */
-  --r-xs: 3px; --r-sm: 4px; --r-md: 6px; --r-lg: 8px; --r-xl: 12px; --r-2xl: 16px; --r-full: 999px;
+  /* a page's top band, and osu!'s triangles, faint, on it and where a picture would be */
+  --band: var(--bg-elevated);
+  --triangles: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20640%20360%27%3E%3Cg%20fill%3D%27%23fff%27%3E%3Cpath%20d%3D%27M286%20112l13%2023h-26z%27%20opacity%3D%270.028%27%2F%3E%3Cpath%20d%3D%27M261%20186l81%20141h-163z%27%20opacity%3D%270.053%27%2F%3E%3Cpath%20d%3D%27M180%2079l31%2054h-62z%27%20opacity%3D%270.068%27%2F%3E%3Cpath%20d%3D%27M243%20212l14%2025h-29z%27%20opacity%3D%270.075%27%2F%3E%3Cpath%20d%3D%27M54%2078l24%2042h-49z%27%20opacity%3D%270.069%27%2F%3E%3Cpath%20d%3D%27M355%20172l43%2075h-86z%27%20opacity%3D%270.039%27%2F%3E%3Cpath%20d%3D%27M510%204l20%2035h-40z%27%20opacity%3D%270.037%27%2F%3E%3Cpath%20d%3D%27M456%205l41%2071h-82z%27%20opacity%3D%270.048%27%2F%3E%3Cpath%20d%3D%27M334%2035l86%20149h-172z%27%20opacity%3D%270.062%27%2F%3E%3Cpath%20d%3D%27M205%20325l100%20173h-199z%27%20opacity%3D%270.026%27%2F%3E%3Cpath%20d%3D%27M205%20-35l100%20173h-199z%27%20opacity%3D%270.026%27%2F%3E%3Cpath%20d%3D%27M517%20342l59%20102h-118z%27%20opacity%3D%270.042%27%2F%3E%3Cpath%20d%3D%27M517%20-18l59%20102h-118z%27%20opacity%3D%270.042%27%2F%3E%3Cpath%20d%3D%27M512%20341l15%2026h-30z%27%20opacity%3D%270.069%27%2F%3E%3Cpath%20d%3D%27M512%20-19l15%2026h-30z%27%20opacity%3D%270.069%27%2F%3E%3Cpath%20d%3D%27M512%20155l108%20187h-216z%27%20opacity%3D%270.040%27%2F%3E%3Cpath%20d%3D%27M15%20343l46%2079h-91z%27%20opacity%3D%270.075%27%2F%3E%3Cpath%20d%3D%27M15%20-17l46%2079h-91z%27%20opacity%3D%270.075%27%2F%3E%3Cpath%20d%3D%27M655%20343l46%2079h-91z%27%20opacity%3D%270.075%27%2F%3E%3Cpath%20d%3D%27M655%20-17l46%2079h-91z%27%20opacity%3D%270.075%27%2F%3E%3Cpath%20d%3D%27M560%200l23%2039h-45z%27%20opacity%3D%270.065%27%2F%3E%3Cpath%20d%3D%27M352%20245l98%20170h-196z%27%20opacity%3D%270.056%27%2F%3E%3Cpath%20d%3D%27M352%20-115l98%20170h-196z%27%20opacity%3D%270.056%27%2F%3E%3Cpath%20d%3D%27M278%20334l80%20139h-160z%27%20opacity%3D%270.085%27%2F%3E%3Cpath%20d%3D%27M278%20-26l80%20139h-160z%27%20opacity%3D%270.085%27%2F%3E%3Cpath%20d%3D%27M519%20183l27%2048h-55z%27%20opacity%3D%270.039%27%2F%3E%3Cpath%20d%3D%27M33%20298l13%2023h-26z%27%20opacity%3D%270.032%27%2F%3E%3Cpath%20d%3D%27M353%20136l22%2039h-45z%27%20opacity%3D%270.053%27%2F%3E%3Cpath%20d%3D%27M243%2063l14%2024h-27z%27%20opacity%3D%270.059%27%2F%3E%3Cpath%20d%3D%27M592%2035l39%2067h-77z%27%20opacity%3D%270.084%27%2F%3E%3Cpath%20d%3D%27M496%20203l107%20185h-214z%27%20opacity%3D%270.047%27%2F%3E%3Cpath%20d%3D%27M496%20-157l107%20185h-214z%27%20opacity%3D%270.047%27%2F%3E%3Cpath%20d%3D%27M413%20181l81%20141h-163z%27%20opacity%3D%270.043%27%2F%3E%3Cpath%20d%3D%27M164%20346l37%2064h-74z%27%20opacity%3D%270.059%27%2F%3E%3Cpath%20d%3D%27M164%20-14l37%2064h-74z%27%20opacity%3D%270.059%27%2F%3E%3Cpath%20d%3D%27M94%2057l90%20156h-181z%27%20opacity%3D%270.083%27%2F%3E%3Cpath%20d%3D%27M184%20298l55%2095h-110z%27%20opacity%3D%270.047%27%2F%3E%3Cpath%20d%3D%27M184%20-62l55%2095h-110z%27%20opacity%3D%270.047%27%2F%3E%3Cpath%20d%3D%27M309%20183l85%20146h-169z%27%20opacity%3D%270.039%27%2F%3E%3Cpath%20d%3D%27M511%20314l14%2024h-27z%27%20opacity%3D%270.041%27%2F%3E%3Cpath%20d%3D%27M218%20310l65%20112h-129z%27%20opacity%3D%270.051%27%2F%3E%3Cpath%20d%3D%27M218%20-50l65%20112h-129z%27%20opacity%3D%270.051%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
 
-  /* depth */
-  --elevation-1: 0 2px 8px rgba(0, 0, 0, .22);
-  --elevation-2: 0 4px 14px rgba(0, 0, 0, .28);
-  --elevation-3: 0 10px 24px rgba(0, 0, 0, .42);
-  --elevation-4: 0 18px 48px rgba(0, 0, 0, .50);
-  --elevation-5: 0 28px 70px rgba(0, 0, 0, .58);
+  /* corners stay small; only things that are round in the game (switches, dots) are round here */
+  --r-xs: 2px; --r-sm: 3px; --r-md: 4px; --r-lg: 6px; --r-xl: 8px; --r-2xl: 8px; --r-full: 5px;
+  --round: 999px;
 
-  /* motion */
+  /* the slant of buttons, tabs and map panels: one in five, as in lazer */
+  --shear: -11.31deg;
+  --unshear: 11.31deg;
+
+  --elevation-1: 0 1px 3px rgba(0, 0, 0, .30);
+  --elevation-2: 0 2px 8px rgba(0, 0, 0, .32);
+  --elevation-3: 0 8px 22px rgba(0, 0, 0, .42);
+  --elevation-4: 0 16px 44px rgba(0, 0, 0, .50);
+  --elevation-5: 0 24px 64px rgba(0, 0, 0, .56);
+
   --ease-std:    cubic-bezier(.4, 0, .2, 1);
-  --ease-out:    cubic-bezier(.22, 1, .36, 1);
-  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
-  --ease-switch: cubic-bezier(.32, .72, 0, 1);
+  --ease-out:    cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.16, 1, .3, 1);
+  --ease-switch: cubic-bezier(.16, 1, .3, 1);
+  /* a little too far, and back */
+  --ease-bounce: linear(0, .35 8%, .72 17%, .96 27%, 1.05 36%, 1.06 42%, 1.035 52%, 1.005 66%, .995 78%, 1);
 
-  /* type ladder: round(n × 14/13 × user scale) */
+  /* type ladder: round(n × user scale) */
   --fs: 1;
-  --fs-10: round(calc(10px * 14 / 13 * var(--fs)), 1px);
-  --fs-11: round(calc(11px * 14 / 13 * var(--fs)), 1px);
-  --fs-12: round(calc(12px * 14 / 13 * var(--fs)), 1px);
-  --fs-13: round(calc(13px * 14 / 13 * var(--fs)), 1px);
-  --fs-14: round(calc(14px * 14 / 13 * var(--fs)), 1px);
-  --fs-15: round(calc(15px * 14 / 13 * var(--fs)), 1px);
-  --fs-16: round(calc(16px * 14 / 13 * var(--fs)), 1px);
-  --fs-18: round(calc(18px * 14 / 13 * var(--fs)), 1px);
-  --fs-20: round(calc(20px * 14 / 13 * var(--fs)), 1px);
-  --fs-22: round(calc(22px * 14 / 13 * var(--fs)), 1px);
-  --fs-hero: round(calc(30px * var(--fs)), 1px);
+  --fs-10: round(calc(11.5px * var(--fs)), .5px);
+  --fs-11: round(calc(12.5px * var(--fs)), .5px);
+  --fs-12: round(calc(13.5px * var(--fs)), .5px);
+  --fs-13: round(calc(14.5px * var(--fs)), .5px);
+  --fs-14: round(calc(15.5px * var(--fs)), .5px);
+  --fs-15: round(calc(16.5px * var(--fs)), .5px);
+  --fs-16: round(calc(18px * var(--fs)), .5px);
+  --fs-18: round(calc(20px * var(--fs)), .5px);
+  --fs-20: round(calc(23px * var(--fs)), .5px);
+  --fs-22: round(calc(26px * var(--fs)), .5px);
+  --fs-hero: round(calc(38px * var(--fs)), .5px);
 
-  --font: "Instrument Sans", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo",
-          "Hiragino Sans", "Noto Sans JP", "Microsoft YaHei UI", "Malgun Gothic", system-ui, sans-serif;
+  --font: "Nunito", "Yu Gothic UI", "Meiryo", "Hiragino Maru Gothic ProN", "Hiragino Sans",
+          "Noto Sans JP", "Microsoft YaHei UI", "Malgun Gothic", "Segoe UI", system-ui, sans-serif;
 
-  /* layout */
-  --topbar-h: 36px;
-  --sidebar-w: 264px;
-  --player-h: 104px;
-  --pad-x: 28px;
+  /* layout: the toolbar's height is also what dialogs keep clear at the top */
+  --topbar-h: 50px;
+  --dock-w: 232px;
+  --player-h: 62px;
+  /* the song's bars stand on the player, over the page: how tall they are, and how much of the page's end
+     that covers (nothing without a song, shell.css) */
+  --wave-h: 26px;
+  --covered: 0px;
+  --pad-x: 32px;
 }
 
-/* OLED theme */
+/* OLED: the page itself is black, what lies on it keeps the hue */
 :root[data-theme="oled"] {
-  --bg-base: #000000; --bg-surface: #080808; --bg-elevated: #0f0f0f; --bg-hover: #141414;
-  --surface-1: #0f0f0f; --surface-2: #262626; --surface-3: #303030;
-  --stroke: rgba(255, 255, 255, .060); --stroke-dim: rgba(255, 255, 255, .035);
-  --t1: #fff; --t2: rgba(255, 255, 255, .50); --t3: rgba(255, 255, 255, .33);
+  --bg-base: #000;
+  --bg-bar:      hsl(var(--h) calc(var(--s) * 22%) 5%);
+  --bg-surface:  hsl(var(--h) calc(var(--s) * 22%) 6.5%);
+  --bg-elevated: hsl(var(--h) calc(var(--s) * 20%) 11%);
+  --bg-hover:    hsl(var(--h) calc(var(--s) * 20%) 15%);
+  --surface-1:   hsl(var(--h) calc(var(--s) * 20%) 8.5%);
+  --surface-2:   hsl(var(--h) calc(var(--s) * 18%) 18%);
+  --surface-3:   hsl(var(--h) calc(var(--s) * 16%) 26%);
+  --bg-well: #000;
 }
 
-/* Light theme: grey base, white surfaces, black text by opacity, black lines and fills,
-   darker status colours, half the shadows */
+/* Light: pale tinted page, white panels, dark text in the page's hue */
 :root[data-theme="light"] {
   color-scheme: light;
   --ink: 0 0 0;
   --ink-inverse: 255 255 255;
-  --bg-base: #f0f0f0; --bg-surface: #ffffff; --bg-elevated: #fafafa; --bg-hover: #e6e6e6;
-  --surface-1: #ffffff; --surface-2: #dedede; --surface-3: #d0d0d0;
-  --stroke: rgba(0, 0, 0, .09); --stroke-dim: rgba(0, 0, 0, .055); --stroke-med: rgba(0, 0, 0, .16);
-  --fill-subtle: rgba(0, 0, 0, .045); --fill-mod: rgba(0, 0, 0, .075); --fill-strong: rgba(0, 0, 0, .11);
-  --t1: rgba(0, 0, 0, .90); --t2: rgba(0, 0, 0, .56); --t3: rgba(0, 0, 0, .38); --t4: rgba(0, 0, 0, .20);
-  --danger: #d32f2f; --success: #2e7d32; --warning: #b26a00; --info: #1565c0;
-  --danger-soft:  color-mix(in srgb, var(--danger) 10%, transparent);
-  --success-soft: color-mix(in srgb, var(--success) 10%, transparent);
-  --warning-soft: color-mix(in srgb, var(--warning) 12%, transparent);
-  --accent-dim:       color-mix(in srgb, var(--accent) 11%, transparent);
-  --accent-dim-hover: color-mix(in srgb, var(--accent) 17%, transparent);
-  --placeholder-gradient: linear-gradient(135deg, #e4e3ea, #d9d8df);
-  --elevation-1: 0 2px 8px rgba(0, 0, 0, .08);
-  --elevation-2: 0 4px 14px rgba(0, 0, 0, .10);
-  --elevation-3: 0 10px 24px rgba(0, 0, 0, .14);
-  --elevation-4: 0 18px 48px rgba(0, 0, 0, .18);
-  --elevation-5: 0 28px 70px rgba(0, 0, 0, .22);
+  --bg-base:     hsl(var(--h) calc(var(--s) * 24%) 91%);
+  --bg-bar:      hsl(var(--h) calc(var(--s) * 34%) 96%);
+  --bg-surface:  hsl(var(--h) calc(var(--s) * 40%) 98%);
+  --bg-elevated: #fff;
+  --bg-hover:    hsl(var(--h) calc(var(--s) * 26%) 87%);
+  --surface-1:   hsl(var(--h) calc(var(--s) * 45%) 98.5%);
+  --surface-2:   hsl(var(--h) calc(var(--s) * 20%) 83%);
+  --surface-3:   hsl(var(--h) calc(var(--s) * 18%) 76%);
+  --bg-well:     hsl(var(--h) calc(var(--s) * 22%) 86%);
+  --band:        hsl(var(--h) calc(var(--s) * 62%) 85%);
+  --triangles: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20640%20360%27%3E%3Cg%20fill%3D%27%23fff%27%3E%3Cpath%20d%3D%27M286%20112l13%2023h-26z%27%20opacity%3D%270.17%27%2F%3E%3Cpath%20d%3D%27M261%20186l81%20141h-163z%27%20opacity%3D%270.32%27%2F%3E%3Cpath%20d%3D%27M180%2079l31%2054h-62z%27%20opacity%3D%270.41%27%2F%3E%3Cpath%20d%3D%27M243%20212l14%2025h-29z%27%20opacity%3D%270.45%27%2F%3E%3Cpath%20d%3D%27M54%2078l24%2042h-49z%27%20opacity%3D%270.41%27%2F%3E%3Cpath%20d%3D%27M355%20172l43%2075h-86z%27%20opacity%3D%270.23%27%2F%3E%3Cpath%20d%3D%27M510%204l20%2035h-40z%27%20opacity%3D%270.22%27%2F%3E%3Cpath%20d%3D%27M456%205l41%2071h-82z%27%20opacity%3D%270.29%27%2F%3E%3Cpath%20d%3D%27M334%2035l86%20149h-172z%27%20opacity%3D%270.37%27%2F%3E%3Cpath%20d%3D%27M205%20325l100%20173h-199z%27%20opacity%3D%270.16%27%2F%3E%3Cpath%20d%3D%27M205%20-35l100%20173h-199z%27%20opacity%3D%270.16%27%2F%3E%3Cpath%20d%3D%27M517%20342l59%20102h-118z%27%20opacity%3D%270.25%27%2F%3E%3Cpath%20d%3D%27M517%20-18l59%20102h-118z%27%20opacity%3D%270.25%27%2F%3E%3Cpath%20d%3D%27M512%20341l15%2026h-30z%27%20opacity%3D%270.41%27%2F%3E%3Cpath%20d%3D%27M512%20-19l15%2026h-30z%27%20opacity%3D%270.41%27%2F%3E%3Cpath%20d%3D%27M512%20155l108%20187h-216z%27%20opacity%3D%270.24%27%2F%3E%3Cpath%20d%3D%27M15%20343l46%2079h-91z%27%20opacity%3D%270.45%27%2F%3E%3Cpath%20d%3D%27M15%20-17l46%2079h-91z%27%20opacity%3D%270.45%27%2F%3E%3Cpath%20d%3D%27M655%20343l46%2079h-91z%27%20opacity%3D%270.45%27%2F%3E%3Cpath%20d%3D%27M655%20-17l46%2079h-91z%27%20opacity%3D%270.45%27%2F%3E%3Cpath%20d%3D%27M560%200l23%2039h-45z%27%20opacity%3D%270.39%27%2F%3E%3Cpath%20d%3D%27M352%20245l98%20170h-196z%27%20opacity%3D%270.34%27%2F%3E%3Cpath%20d%3D%27M352%20-115l98%20170h-196z%27%20opacity%3D%270.34%27%2F%3E%3Cpath%20d%3D%27M278%20334l80%20139h-160z%27%20opacity%3D%270.51%27%2F%3E%3Cpath%20d%3D%27M278%20-26l80%20139h-160z%27%20opacity%3D%270.51%27%2F%3E%3Cpath%20d%3D%27M519%20183l27%2048h-55z%27%20opacity%3D%270.23%27%2F%3E%3Cpath%20d%3D%27M33%20298l13%2023h-26z%27%20opacity%3D%270.19%27%2F%3E%3Cpath%20d%3D%27M353%20136l22%2039h-45z%27%20opacity%3D%270.32%27%2F%3E%3Cpath%20d%3D%27M243%2063l14%2024h-27z%27%20opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M592%2035l39%2067h-77z%27%20opacity%3D%270.50%27%2F%3E%3Cpath%20d%3D%27M496%20203l107%20185h-214z%27%20opacity%3D%270.28%27%2F%3E%3Cpath%20d%3D%27M496%20-157l107%20185h-214z%27%20opacity%3D%270.28%27%2F%3E%3Cpath%20d%3D%27M413%20181l81%20141h-163z%27%20opacity%3D%270.26%27%2F%3E%3Cpath%20d%3D%27M164%20346l37%2064h-74z%27%20opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M164%20-14l37%2064h-74z%27%20opacity%3D%270.35%27%2F%3E%3Cpath%20d%3D%27M94%2057l90%20156h-181z%27%20opacity%3D%270.50%27%2F%3E%3Cpath%20d%3D%27M184%20298l55%2095h-110z%27%20opacity%3D%270.28%27%2F%3E%3Cpath%20d%3D%27M184%20-62l55%2095h-110z%27%20opacity%3D%270.28%27%2F%3E%3Cpath%20d%3D%27M309%20183l85%20146h-169z%27%20opacity%3D%270.23%27%2F%3E%3Cpath%20d%3D%27M511%20314l14%2024h-27z%27%20opacity%3D%270.25%27%2F%3E%3Cpath%20d%3D%27M218%20310l65%20112h-129z%27%20opacity%3D%270.31%27%2F%3E%3Cpath%20d%3D%27M218%20-50l65%20112h-129z%27%20opacity%3D%270.31%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  --t1: hsl(var(--h) calc(var(--s) * 28%) 12%);
+  --t2: hsl(var(--h) calc(var(--s) * 14%) 34%);
+  --t3: hsl(var(--h) calc(var(--s) * 10%) 45%);
+  --t4: hsl(var(--h) calc(var(--s) * 10%) 66%);
+  --danger: #cf2f2f; --success: #3c7d0e; --warning: #9a6200; --info: #0f6aa8;
+  --danger-soft:  color-mix(in srgb, var(--danger) 12%, transparent);
+  --success-soft: color-mix(in srgb, var(--success) 12%, transparent);
+  --warning-soft: color-mix(in srgb, var(--warning) 14%, transparent);
+  --accent-dim:       color-mix(in srgb, var(--accent) 20%, transparent);
+  --accent-dim-hover: color-mix(in srgb, var(--accent) 30%, transparent);
+  --accent-soft:      color-mix(in srgb, var(--accent) 38%, transparent);
+  --elevation-1: 0 1px 3px rgba(0, 0, 0, .10);
+  --elevation-2: 0 2px 8px rgba(0, 0, 0, .12);
+  --elevation-3: 0 8px 22px rgba(0, 0, 0, .16);
+  --elevation-4: 0 16px 44px rgba(0, 0, 0, .20);
+  --elevation-5: 0 24px 64px rgba(0, 0, 0, .24);
 }
 
 /* the fullscreen player is a dark stage in every theme: the light theme gives it the dark tokens */
@@ -154,20 +176,30 @@
   color-scheme: dark;
   --ink: 255 255 255;
   --ink-inverse: 0 0 0;
-  --bg-base: #0d0d0d; --bg-surface: #141414; --bg-elevated: #1c1c1c; --bg-hover: #222222;
-  --surface-1: #1c1c1c; --surface-2: #313131; --surface-3: #3c3c3c;
-  --stroke: rgba(255, 255, 255, .082); --stroke-dim: rgba(255, 255, 255, .050); --stroke-med: rgba(255, 255, 255, .145);
-  --fill-subtle: rgba(255, 255, 255, .055); --fill-mod: rgba(255, 255, 255, .093); --fill-strong: rgba(255, 255, 255, .14);
-  --t1: rgba(255, 255, 255, .886); --t2: rgba(255, 255, 255, .544); --t3: rgba(255, 255, 255, .373); --t4: rgba(255, 255, 255, .200);
-  --danger: #ff7070; --success: #6bdf96; --warning: #f0b429; --info: #64b5f6;
+  --bg-base:     hsl(var(--h) calc(var(--s) * 20%) 8%);
+  --bg-bar:      hsl(var(--h) calc(var(--s) * 18%) 11.5%);
+  --bg-surface:  hsl(var(--h) calc(var(--s) * 17%) 13%);
+  --bg-elevated: hsl(var(--h) calc(var(--s) * 16%) 17%);
+  --bg-hover:    hsl(var(--h) calc(var(--s) * 16%) 21%);
+  --surface-1:   hsl(var(--h) calc(var(--s) * 16%) 15%);
+  --surface-2:   hsl(var(--h) calc(var(--s) * 15%) 24%);
+  --surface-3:   hsl(var(--h) calc(var(--s) * 14%) 31%);
+  --bg-well:     hsl(var(--h) calc(var(--s) * 20%) 6.5%);
+  --stroke: rgb(255 255 255 / .10); --stroke-dim: rgb(255 255 255 / .065); --stroke-med: rgb(255 255 255 / .18);
+  --fill-subtle: rgb(255 255 255 / .06); --fill-mod: rgb(255 255 255 / .105); --fill-strong: rgb(255 255 255 / .165);
+  --t1: #fff;
+  --t2: hsl(var(--h) calc(var(--s) * 16%) 76%);
+  --t3: hsl(var(--h) calc(var(--s) * 11%) 60%);
+  --t4: hsl(var(--h) calc(var(--s) * 10%) 40%);
+  --tint-hover: rgb(255 255 255 / .07); --tint-press: rgb(255 255 255 / .13);
+  --danger: #ff6b6b; --success: #a6e85a; --warning: #ffc552; --info: #66ccff;
   --accent-ink: var(--accent-ink-dark);
-  --placeholder-gradient: linear-gradient(135deg, #1d1c24, #121116);
 }
 
-/* high contrast — on top of any theme */
+/* high contrast, on top of any theme */
 :root.hc {
-  --t2: rgba(255, 255, 255, .85);
-  --t3: rgba(255, 255, 255, .63);
+  --t2: rgba(255, 255, 255, .88);
+  --t3: rgba(255, 255, 255, .72);
   --stroke: rgba(255, 255, 255, .45);
   --stroke-med: rgba(255, 255, 255, .55);
   --accent-dim: transparent;
@@ -175,8 +207,8 @@
   --accent-soft: var(--fill-strong);
 }
 :root[data-theme="light"].hc {
-  --t2: rgba(0, 0, 0, .82);
-  --t3: rgba(0, 0, 0, .64);
+  --t2: rgba(0, 0, 0, .84);
+  --t3: rgba(0, 0, 0, .70);
   --stroke: rgba(0, 0, 0, .45);
   --stroke-med: rgba(0, 0, 0, .55);
 }
@@ -184,12 +216,14 @@
 /* reduced motion (setting or system) */
 :root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
   animation-duration: .001ms !important;
+  animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
   transition-duration: .001ms !important;
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .001ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: .001ms !important;
   }

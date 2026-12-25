@@ -306,7 +306,7 @@ export class ArgonOsuRenderer implements OsuRenderer {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = css(colour);
-      ctx.font = `400 20px "Instrument Sans", system-ui, sans-serif`;
+      ctx.font = `400 20px "Nunito", system-ui, sans-serif`;
       ctx.letterSpacing = "10px";
       ctx.fillText(JUDGEMENT_TEXT[j.result], 5, 0);
     };

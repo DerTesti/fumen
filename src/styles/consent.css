@@ -1,21 +1,11 @@
 /* The terms for the online features and downloads (src/lib/consent.ts) */
-.dialog.consent { width: 480px; }
-.consent-terms {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 14px 0 0;
-  padding: 12px 14px 12px 30px;
-  border-radius: var(--r-lg);
-  background: var(--fill-subtle);
-  font-size: var(--fs-12);
-  line-height: 1.5;
-  color: var(--t2);
-}
-.consent-terms li::marker { color: var(--t3); }
+.dialog.consent { width: 520px; }
+.consent-terms { display: flex; flex-direction: column; gap: 11px; margin: 16px 0 0; padding: 0; list-style: none; font-size: var(--fs-12); line-height: 1.5; color: var(--t1); }
+.consent-terms li { position: relative; padding-left: 20px; }
+.consent-terms li::before { content: ""; position: absolute; left: 3px; top: 3px; width: 6px; height: 14px; border-radius: 1.5px; background: var(--accent); transform: skewX(var(--shear)); }
 .consent-login { margin-top: 10px; font-size: var(--fs-12); line-height: 1.5; color: var(--warning); }
 .consent-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
-.consent-links span { margin-left: 6px; font-size: var(--fs-12); color: var(--t3); }
+.consent-links span { margin-left: 6px; font-size: var(--fs-12); color: var(--t2); }
 .consent .dialog-actions { justify-content: flex-end; }
 
 /* The block page: Fumen behind it, keys kept from it. A Fumen card that lands with weight: it
@@ -74,7 +64,7 @@ body.fumen-blocked > :not(.fumen-block) { visibility: hidden; }
   height: 76px;
   display: grid;
   place-items: center;
-  border-radius: var(--r-full);
+  border-radius: var(--round);
   background: color-mix(in srgb, var(--danger) 14%, var(--bg-surface));
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent),
@@ -115,14 +105,12 @@ body.fumen-blocked > :not(.fumen-block) { visibility: hidden; }
 .fumen-block-actions,
 .fumen-block-small { animation: rise-in 0.4s var(--ease-out) both; }
 .fumen-block-eyebrow {
-  font-size: var(--fs-12);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: var(--fs-13);
+  font-weight: 900;
   color: var(--danger);
   animation-delay: 0.32s;
 }
-.fumen-block-title { margin-top: 6px; font-size: 22px; font-weight: 750; line-height: 1.25; color: var(--t1); animation-delay: 0.38s; }
+.fumen-block-title { margin-top: 4px; font-size: var(--fs-22); font-weight: 900; line-height: 1.2; letter-spacing: -.015em; color: var(--t1); animation-delay: 0.38s; }
 
 .fumen-block-msg {
   width: 100%;
@@ -142,8 +130,8 @@ body.fumen-blocked > :not(.fumen-block) { visibility: hidden; }
   border-radius: var(--r-lg);
   background: var(--danger-soft);
 }
-.fumen-block-reason span { font-size: var(--fs-11, 11px); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--danger); }
-.fumen-block-msg .fumen-block-reason p { font-size: var(--fs-14); font-weight: 600; color: var(--t1); }
+.fumen-block-reason span { font-size: var(--fs-12); font-weight: 900; color: var(--danger); }
+.fumen-block-msg .fumen-block-reason p { font-size: var(--fs-14); font-weight: 700; color: var(--t1); }
 
 .fumen-block-note { margin: 14px 0 0; font-size: var(--fs-12); line-height: 1.5; color: var(--t3); animation-delay: 0.5s; }
 .fumen-block-actions { display: flex; gap: 8px; margin-top: 18px; animation-delay: 0.56s; }

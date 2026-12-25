@@ -67,7 +67,7 @@ export function openDeleteWindow(req: DeleteRequest): void {
     rows.push({
       id: s.id,
       title: displayTitle(s, unicode),
-      sub: [displayArtist(s, unicode), s.creator, tn(maps, "{n} difficulty", "{n} difficulties")].filter(Boolean).join(" · "),
+      sub: [displayArtist(s, unicode), s.creator, tn(maps, "{n} difficulty", "{n} difficulties")].filter(Boolean).join(", "),
       bg: s.bg,
       maps,
     });

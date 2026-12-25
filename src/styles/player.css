@@ -1,205 +1,110 @@
 /* ===========================================================================
-   Player — sits under the content only, no surface of its own (the ambient
-   shows through). Seek band across the full width, then a three-zone row.
+   Player: a row along the bottom edge, and on it, over the page, the song's
+   density to seek in
    =========================================================================== */
 
 .player-bar {
-  grid-area: player;
   position: relative;
-  z-index: 10;
+  z-index: 25;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 0 20px 0 18px;
-  transform: translateY(100%);
-  opacity: 0;
-  transition: transform .32s var(--ease-out), opacity .2s var(--ease-std);
+  background: var(--bg-bar);
+  visibility: hidden;
 }
-body.has-player .player-bar { transform: none; opacity: 1; }
+body.has-player .player-bar { visibility: visible; }
 
-/* ---------- Seek band ---------- */
-.pb-seek {
-  --p: 0%;
-  position: relative;
-  flex: none;
-  height: 16px;
-  touch-action: none;
-}
-.pb-seek-track {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 4px;
-  height: 8px;
-  border-radius: var(--r-full);
-  background: var(--fill-strong);
-  overflow: hidden;
-}
-.pb-seek-fill {
-  width: var(--p);
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transition: width .25s linear;
-}
-.pb-seek:hover .pb-seek-fill { background: linear-gradient(90deg, var(--accent) calc(100% - 80px), color-mix(in srgb, var(--accent) 35%, #fff)); }
-.pb-seek.dragging .pb-seek-fill { transition: none; }
-.pb-seek-head {
-  position: absolute;
-  top: 2px;
-  left: var(--p);
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: var(--elevation-1);
-  transform: scale(0);
-  transition: transform .2s var(--ease-spring), left .25s linear;
-  pointer-events: none;
-}
-.pb-seek:hover .pb-seek-head, .pb-seek.dragging .pb-seek-head { transform: scale(1); }
-.pb-seek.dragging .pb-seek-head { transition: transform .2s var(--ease-spring); }
-/* time under the cursor */
+/* ---------- Seeking ----------
+   The song says where it is about four times a second. The bar and its line glide on for a bit longer
+   than that, so they never stop in between. */
+.pb-seek { --p: 0%; position: relative; flex: none; height: 20px; touch-action: none; }
+.pb-seek-track { position: absolute; left: 0; right: 0; top: 7px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.pb-seek-fill { width: 100%; height: 100%; background: var(--accent); clip-path: inset(0 calc(100% - var(--p)) 0 0); transition: clip-path .35s linear; }
+.pb-seek.dragging :is(.pb-seek-fill, .pb-seek-head) { transition: none; }
+.pb-seek-head { position: absolute; top: 1px; left: var(--p); width: 6px; height: 18px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / .45); opacity: 0; pointer-events: none; transition: left .35s linear; }
+.pb-seek:hover .pb-seek-head, .pb-seek.dragging .pb-seek-head, .pb-seek:focus-visible .pb-seek-head { opacity: 1; }
+
+/* in the player the bar stands on its row, as wide as the window, with nothing behind it but the page */
+.player-bar .pb-seek { position: absolute; left: 0; right: 0; bottom: 100%; height: 32px; }
+.player-bar .pb-seek-track { top: auto; bottom: 0; border-radius: 0; background: color-mix(in srgb, var(--t3) 50%, var(--t4)); }
+.player-bar .pb-seek.has-wave .pb-seek-track { height: var(--wave-h); -webkit-mask: var(--wave) 0 100% / 100% 100% no-repeat; mask: var(--wave) 0 100% / 100% 100% no-repeat; }
+.player-bar .pb-seek-head { top: auto; bottom: 0; width: 4px; height: 30px; margin-left: -2px; border-radius: 1px; box-shadow: none; opacity: 1; background: var(--t1); }
+/* kiai: a line under its part of the song */
+.pb-kiai { position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; }
+.pb-kiai i { position: absolute; top: 0; height: 100%; background: var(--accent); opacity: .75; }
+/* the time under the cursor */
 .pb-seek-tip {
   position: absolute;
-  bottom: calc(100% + 2px);
+  bottom: calc(100% + 4px);
   left: var(--x, 0);
   z-index: 2;
-  padding: 2px 7px;
+  padding: 3px 9px;
   border-radius: var(--r-md);
-  background: var(--bg-elevated);
-  box-shadow: var(--elevation-2), 0 0 0 .5px var(--stroke);
-  font-size: var(--fs-11);
-  font-weight: 600;
+  background: var(--surface-3);
   color: var(--t1);
-  transform: translate(-50%, 2px);
+  font-size: var(--fs-11);
+  font-weight: 800;
+  transform: translateX(-50%);
   opacity: 0;
-  transition: opacity .12s var(--ease-std), transform .12s var(--ease-std);
   pointer-events: none;
 }
-.pb-seek:hover .pb-seek-tip { opacity: 1; transform: translate(-50%, -2px); }
+.pb-seek:hover .pb-seek-tip { opacity: 1; }
 
-/* ---------- Row ---------- */
-.pb-row {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 24px;
-  min-height: 0;
-}
-
-.pb-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.pb-art {
-  position: relative;
-  flex: none;
-  width: 60px;
-  height: 60px;
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  background: var(--placeholder-gradient);
-  box-shadow: var(--elevation-2);
-  transition: transform .22s var(--ease-out);
-}
-.pb-art:hover { transform: scale(1.04); }
-.pb-art img { width: 100%; height: 100%; object-fit: cover; }
+/* ---------- The row ---------- */
+.pb-row { flex: 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px; min-height: 0; padding: 4px 16px 0 0; }
+.pb-left { display: flex; align-items: center; gap: 6px; min-width: 0; height: 100%; }
+.pb-art { position: relative; flex: none; width: 112px; height: 100%; margin-left: -14px; overflow: hidden; background: var(--surface-2); transform: skewX(var(--shear)); }
+.pb-art img { width: 130%; height: 100%; max-width: none; margin-left: -10%; object-fit: cover; transform: skewX(var(--unshear)); }
+.pb-art:hover img { filter: brightness(1.15); }
 .pb-art img.img-missing { visibility: hidden; }
-.player-bar.pop .pb-art { animation: cover-pop .45s var(--ease-spring); }
-@keyframes cover-pop { 0% { transform: scale(.96); } 60% { transform: scale(1.03); } 100% { transform: none; } }
 
-.pb-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.pb-title {
-  display: block;
-  max-width: 100%;
-  font-size: var(--fs-13);
-  font-weight: 600;
-  color: var(--t1);
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pb-title:hover { text-decoration: underline; text-underline-offset: 2px; }
-.pb-artist { font-size: var(--fs-12); color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pb-diff::before { content: "·"; margin: 0 6px; color: var(--t4); }
-.pb-time { margin-top: 1px; font-size: var(--fs-11); color: var(--t3); }
-.pb-rate { margin-left: 8px; font: inherit; font-weight: 600; color: var(--accent-ink); transition: color .15s; }
-.pb-rate:hover { color: var(--t1); }
+.pb-meta { min-width: 0; display: flex; flex-direction: column; padding-left: 12px; }
+.pb-title { display: block; max-width: 100%; font-size: var(--fs-14); font-weight: 900; line-height: 1.25; color: var(--t1); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-title:hover { color: var(--accent-ink); }
+.pb-artist { font-size: var(--fs-12); font-weight: 600; color: var(--t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-diff { margin-left: 12px; color: var(--t3); }
 
 /* ---------- Transport ---------- */
-.pb-center { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.pb-btn {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--r-full);
-  color: var(--t2);
-  transition: background .15s var(--ease-std), color .15s var(--ease-std), transform .22s var(--ease-spring);
-}
+.pb-center { display: flex; align-items: center; justify-content: center; gap: 3px; }
+.pb-btn { --bh: var(--fill-mod); display: inline-grid; place-items: center; flex: none; width: 38px; height: 36px; color: var(--t2); }
 .pb-btn .ic { width: 20px; height: 20px; }
-.pb-btn:hover { background: var(--tint-hover); color: var(--t1); }
-.pb-btn:active { background: var(--tint-press); transform: scale(.92); }
+.pb-btn:hover { color: var(--t1); }
 .pb-btn.on { color: var(--accent); }
-.pb-btn.on:hover { color: color-mix(in srgb, var(--accent) 80%, #fff); }
-.pb-skip { color: var(--accent); }
+.pb-skip { color: var(--t1); }
 .pb-skip .ic { width: 22px; height: 22px; }
-.pb-skip:hover { color: color-mix(in srgb, var(--accent) 80%, #fff); }
-.pb-prev:active .ic { animation: skip-left .38s var(--ease-spring); }
-.pb-next:active .ic { animation: skip-right .38s var(--ease-spring); }
-@keyframes skip-left  { 40% { transform: translateX(-6px); } 70% { transform: translateX(3px); } }
-@keyframes skip-right { 40% { transform: translateX(6px); }  70% { transform: translateX(-3px); } }
-
-/* play/pause pill: the glyph is punched out of the accent surface */
-.pb-play {
+.pb-play { position: relative; isolation: isolate; flex: none; width: 72px; height: 40px; margin: 0 7px; }
+.pb-play::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--r-lg); background: var(--accent); transform: skewX(var(--shear)); transition: background-color .1s linear; }
+.pb-play:hover::before { background: color-mix(in srgb, var(--accent) 74%, #fff); }
+.pb-play:active::before { background: #fff; transition: none; }
+.pb-play::after {
   --glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6z'/></svg>");
-  --glyph-x: 54%;
-  flex: none;
-  width: 64px;
-  height: 40px;
-  margin: 0 4px;
-  border-radius: 20px;
-  background: var(--accent);
-  -webkit-mask: var(--glyph) var(--glyph-x) 50% / 20px no-repeat, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-          mask: var(--glyph) var(--glyph-x) 50% / 20px no-repeat exclude, linear-gradient(#000 0 0);
-  transition: background .15s var(--ease-std), transform .22s var(--ease-spring);
-}
-:is(.player-bar, .fs).playing .pb-play {
-  --glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='6.5' y='5' width='3.8' height='14' rx='1'/><rect x='13.7' y='5' width='3.8' height='14' rx='1'/></svg>");
-  --glyph-x: 50%;
-}
-.pb-play:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
-.pb-play:active { transform: scale(.94); }
-
-/* ---------- Tools ---------- */
-.pb-right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
-.pb-vol {
-  --v: 60%;
-  position: relative;
-  flex: none;
-  width: 110px;
-  height: 24px;
-  margin: 0 8px 0 2px;
-  touch-action: none;
-}
-.pb-vol::before, .pb-vol-fill {
   content: "";
   position: absolute;
-  left: 0;
-  top: 8px;
-  height: 8px;
-  border-radius: var(--r-full);
+  inset: 0;
+  background: var(--on-accent);
+  -webkit-mask: var(--glyph) center / 25px no-repeat;
+          mask: var(--glyph) center / 25px no-repeat;
 }
-.pb-vol::before { right: 0; background: var(--fill-strong); }
-.pb-vol-fill { width: var(--v); background: var(--accent); transition: width .12s var(--ease-std); }
-.pb-vol.dragging .pb-vol-fill { transition: none; }
-.pb-vol:hover .pb-vol-fill { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+:is(.player-bar, .fs).playing .pb-play::after {
+  --glyph: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='6.2' y='5' width='4.2' height='14' rx='1.2'/><rect x='13.6' y='5' width='4.2' height='14' rx='1.2'/></svg>");
+}
+
+/* ---------- Tools ---------- */
+.pb-right { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; }
+.pb-time { display: flex; gap: 8px; margin-right: 12px; font-size: var(--fs-13); font-weight: 800; color: var(--t1); }
+.pb-dur { color: var(--t3); }
+.pb-rate { margin-right: 14px; font-size: var(--fs-13); font-weight: 900; color: var(--accent-ink); }
+.pb-rate:hover { color: var(--t1); }
+.pb-vol { --v: 60%; position: relative; flex: none; width: 104px; height: 24px; margin: 0 12px 0 4px; touch-action: none; }
+.pb-vol::before, .pb-vol-fill { content: ""; position: absolute; left: 0; top: 9px; height: 6px; border-radius: 3px; }
+.pb-vol::before { right: 0; background: var(--surface-3); }
+.pb-vol-fill { width: var(--v); background: var(--t1); }
+.pb-vol:hover .pb-vol-fill { background: var(--accent); }
 
 @media (max-width: 1180px) {
-  .pb-vol { width: 80px; }
-  .pb-row { gap: 16px; }
+  .pb-vol { width: 74px; }
+  .pb-row { gap: 14px; }
 }
+/* Linux: the bar steps with the song instead of gliding: a glide never stops while a song plays,
+   so the whole window would be redrawn all the time */
+:root.linux .pb-seek-fill { transition: none; }

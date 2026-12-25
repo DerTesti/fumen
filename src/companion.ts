@@ -15,7 +15,7 @@ import "./styles/components.css";
 import "./styles/companion.css";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { api, asApiError, onLivePlay } from "./lib/api";
-import { duration, esc, num, pct, rankInfo, srChip } from "./lib/format";
+import { duration, esc, num, pct, rankInfo, srColor, srInk, stars } from "./lib/format";
 import { isBest, playMods, rankNumber, sessionStart, summary } from "./lib/live";
 import { loadPrefs, setPrefs, store } from "./lib/store";
 import type { LivePlay, PoolChoice, PoolRow } from "./lib/types";
@@ -31,6 +31,8 @@ let choices: PoolChoice[] = [];
 let pool: PoolRow[] = [];
 /** the pool menu is open: the window is taller than the panel for it */
 let menuOpen = false;
+/** plays on the panel's edge at most (the newest ones) */
+const EDGE_PLAYS = 24;
 /** room above the panel for the pool menu */
 const MENU_ROOM = 320;
 
@@ -72,6 +74,7 @@ function render(): void {
   const s = summary(plays);
   const last = plays[0];
   root.innerHTML = `
+    ${edge(plays.slice(0, EDGE_PLAYS).reverse().map((p) => ({ stars: p.stars, on: true })))}
     <header class="cmp-bar" data-tauri-drag-region>
       <span class="cmp-brand" data-tauri-drag-region>${t("This session")}</span>
       <button class="icon-btn sm cmp-close" type="button" data-tip="${t("Close")}" aria-label="${t("Close")}">${icon("x")}</button>
@@ -98,13 +101,18 @@ function fit(extra = 0): Promise<void> {
   });
 }
 
+/** Maps side by side in the colours of their stars: the session along the top, a pool as it fills. */
+function edge(maps: { stars: number | null; on: boolean }[]): string {
+  return `<div class="cmp-edge">${maps.map((m) => `<i${m.on ? "" : ' class="off"'} style="--c:${m.stars === null ? "var(--accent)" : srColor(m.stars)}"></i>`).join("") || "<i></i>"}</div>`;
+}
+
 function lastPlay(p: LivePlay): string {
   const g = rankInfo(rankNumber(p.rank));
   const delta = p.bestBefore === null ? null : p.accuracy - p.bestBefore;
   const mods = playMods(p);
   const best = isBest(p);
   return `
-    <button class="cmp-last" type="button" data-id="${esc(p.id)}" data-tip="${t("Open the score in Fumen")}">
+    <button class="cmp-last plate" type="button" data-id="${esc(p.id)}" data-tip="${t("Open the score in Fumen")}">
       <span class="cmp-grade" style="--c:${g.color}">${g.label}</span>
       <span class="cmp-last-text">
         <b>${esc(p.title ?? p.md5)}</b>
@@ -130,15 +138,15 @@ function poolHtml(): string {
   return `
     <section class="cmp-pool">
       ${head}
+      ${edge(pool.map((r) => ({ stars: r.stars, on: r.plays > 0 })))}
       <div class="cmp-pool-sub num">${t("{done} of {n} passed this session", { done: num(done), n: num(pool.length) })}</div>
       <div class="cmp-pool-rows">${pool
         .map(
           (r) => `
-        <div class="cmp-row${r.plays ? " done" : ""}${r.map ? "" : " missing"}">
-          <span class="cmp-tick">${r.plays ? icon("check") : ""}</span>
+        <div class="cmp-row plate${r.plays ? " done" : ""}${r.map ? "" : " missing"}">
+          <span class="cmp-star num" style="${r.stars === null ? "" : `--c:${srColor(r.stars)};--ink:${srInk(r.stars)}`}">${r.stars === null ? "–" : stars(r.stars)}</span>
           <span class="cmp-row-text"><b>${esc(r.title ?? t("Not in the library"))}</b><span>${esc(r.version ?? "")}</span></span>
-          ${r.stars !== null ? srChip(r.stars, "sm") : ""}
-          <span class="cmp-row-acc num" data-tip="${r.best !== null ? t("Best ever {acc}", { acc: pct(r.best) }) : t("No pass yet")}">${r.bestNow !== null ? pct(r.bestNow) : r.best !== null ? `<i>${pct(r.best)}</i>` : "–"}</span>
+          <span class="cmp-row-acc num" data-tip="${r.best !== null ? t("Best ever {acc}", { acc: pct(r.best) }) : t("No pass yet")}">${r.bestNow !== null ? `${icon("check")}${pct(r.bestNow)}` : r.best !== null ? `<i>${pct(r.best)}</i>` : "–"}</span>
         </div>`,
         )
         .join("")}</div>

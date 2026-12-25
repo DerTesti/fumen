@@ -4,6 +4,10 @@
  * src/lib/i18n.ts reads this; `i18n.test.ts` checks it against src-tauri/src. */
 export const rust: Record<string, string> = {
   "Another osu! fetch is still stopping; try again in a moment.": "Eine andere osu!-Abfrage wird noch beendet. Versuche es gleich erneut.",
+  // feedback
+  "The picture of this page didn't work.": "Das Bild von dieser Seite hat nicht geklappt.",
+  "fumen.dertesti.dev didn't answer. Try again in a moment.": "fumen.dertesti.dev hat nicht geantwortet. Versuch es gleich noch mal.",
+  "fumen.dertesti.dev couldn't take it. Try again in a moment.": "fumen.dertesti.dev konnte es nicht annehmen. Versuch es gleich noch mal.",
   // charts, skins, the library
   "This difficulty has no chart file.": "Dieser Schwierigkeitsgrad hat keine Chart-Datei.",
   "This difficulty's .osu file is missing.": "Die .osu-Datei dieses Schwierigkeitsgrads fehlt.",
@@ -33,6 +37,7 @@ export const rust: Record<string, string> = {
   "This chart is too unusual to work out pp for.": "Dieses Chart ist zu ungewöhnlich, um pp dafür zu berechnen.",
   "Couldn't work out pp for this chart.": "Für dieses Chart ließen sich keine pp berechnen.",
   "This skin isn't in lazer anymore.": "Dieser Skin ist nicht mehr in lazer.",
+  "This skin isn't in osu!stable's Skins folder anymore.": "Dieser Skin ist nicht mehr im Skins-Ordner von osu!stable.",
   "A scan is already running": "Ein Scan läuft schon",
   "The library is being updated; try again in a moment.": "Die Bibliothek wird gerade aktualisiert; versuch es gleich nochmal.",
   "osu!lazer's data folder wasn't found. Pick it in Settings.": "Der Datenordner von osu!lazer wurde nicht gefunden. Wähle ihn in den Einstellungen.",

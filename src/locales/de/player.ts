@@ -47,6 +47,9 @@ export const player: Record<string, string> = {
   "Import your lazer library to see its skins": "Importiere deine lazer-Bibliothek, um ihre Skins zu sehen",
   "osu!lazer skins": "Skins aus osu!lazer",
   "in lazer": "in lazer",
+  "osu!stable skins": "Skins aus osu!stable",
+  "in stable": "in stable",
+  "from osu!stable": "aus osu!stable",
   "The playfield shows {rulesets}": "Das Spielfeld zeigt {rulesets}",
   "This difficulty is for another ruleset. Pick one of the set's difficulties it shows:":
     "Dieser Schwierigkeitsgrad ist für einen anderen Spielmodus. Wähl einen der Schwierigkeitsgrade des Sets, die es zeigt:",
@@ -56,7 +59,6 @@ export const player: Record<string, string> = {
   "no notes": "keine Noten",
   "not much going on": "wenig los",
   "of {n}": "von {n}",
-  "{sr} stars": "{sr} Sterne",
   // replays from the cloud
   "from the cloud": "aus der Cloud",
 };

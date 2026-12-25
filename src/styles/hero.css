@@ -1,0 +1,66 @@
+/* ===========================================================================
+   The top of a page about one map (the set page, home): its words on the page's
+   colour, its cover beside them behind a slanted edge, and its difficulties as the
+   bottom edge, as on the set's tile (ui/set-tile.ts).
+   =========================================================================== */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: clamp(300px, 42vh, 400px);
+  padding: 60px var(--pad-x) 38px;
+  overflow: hidden;
+  background: var(--band) var(--triangles) 0 0 / 640px 360px;
+}
+/* the cover, from a slanted edge to the window's right */
+.hero-art {
+  position: absolute;
+  inset: 0 -60px 0 46%;
+  z-index: -1;
+  overflow: hidden;
+  background: var(--surface-2);
+  transform: skewX(var(--shear));
+}
+.hero-art img { position: absolute; top: 0; left: -50px; width: calc(100% + 60px); height: 100%; object-fit: cover; transform: skewX(var(--unshear)); animation: hero-in .5s var(--ease-out); }
+@keyframes hero-in { from { opacity: 0; transform: skewX(var(--unshear)) scale(1.05); } }
+
+.hero-text { width: calc(44% - var(--pad-x)); min-width: 0; }
+.hero-kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 12px; font-size: var(--fs-12); font-weight: 700; color: var(--t2); }
+.hero-kicker > span:not(.st) { display: inline-flex; align-items: center; gap: 6px; }
+.hero-kicker .ic { width: 16px; height: 16px; }
+.hero-title {
+  width: fit-content;
+  max-width: 100%;
+  font-size: var(--fs-hero);
+  font-weight: 900;
+  line-height: 1.08;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hero-alt { margin-top: 4px; font-size: var(--fs-14); color: var(--t2); }
+.hero-artist { margin-top: 6px; font-size: var(--fs-18); font-weight: 800; }
+.hero-meta { margin-top: 10px; }
+.hero-meta b { color: var(--accent-ink); font-weight: 800; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 20px 0 0 4px; }
+.hero-actions .btn:not(.btn-primary, .btn-ghost), .set-back { --bb: var(--surface-3); --bh: color-mix(in srgb, var(--surface-3) 80%, #fff); }
+
+/* the difficulties, as on the set's tile: a click opens one. Under the cursor they come up, with an arrow
+   on the one it's on, so it's plain that they lead somewhere */
+.hero-spread { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; display: flex; gap: 3px; height: 14px; background: var(--bg-base); transition: height .22s var(--ease-out); }
+.hero-spread:is(:hover, :focus-within) { height: 25px; }
+.hero-spread > button { position: relative; display: grid; place-items: center; flex: 1; min-width: 0; color: var(--on); }
+.hero-spread .ic { position: relative; width: 16px; height: 16px; opacity: 0; translate: -8px 0; transition: opacity .1s linear, translate .25s var(--ease-out); }
+.hero-spread > button:is(:hover, :focus-visible) .ic { opacity: 1; translate: none; }
+.hero-spread > button::before { content: ""; position: absolute; inset: 4px 0 0; background: var(--c); transform: skewX(var(--shear)); transition: inset .15s var(--ease-out); }
+.hero-spread > button.deep::before { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .45); }
+.hero-spread > button:is(:hover, .on)::before { inset: 0; }
+.hero-spread > button.on::before { background: linear-gradient(#fff 0 3px, var(--c) 3px); }
+.hero-spread > button:first-child::before { left: -8px; }
+.hero-spread > button:last-child::before { right: -8px; }

@@ -343,12 +343,16 @@ export interface SkinEntry {
   creator: string;
   kind: SkinKind;
   protected: boolean;
+  /** from osu!stable's Skins folder */
+  stable?: boolean;
 }
 
 export interface SkinList {
   skins: SkinEntry[];
   /** lazer's selected skin */
   selected: string | null;
+  /** osu!stable's selected skin */
+  stableSelected?: string | null;
   /** file names of lazer's built-in classic / retro textures */
   classic: string[];
   retro: string[];
@@ -500,14 +504,14 @@ export interface CloudSync {
   pulled: boolean;
 }
 
-export type AccentMode = "dynamic" | "fixed";
-export type LibraryLayout = "grid" | "list";
+/** section: every page its own; dynamic: from the artwork; fixed: one everywhere */
+export type AccentMode = "section" | "dynamic" | "fixed";
+export type LibraryLayout = "small" | "grid" | "list";
 export type RepeatMode = "off" | "all" | "one";
 
 export interface UiPrefs {
   accentMode: AccentMode;
   accent: string;
-  ambient: boolean;
   reduceMotion: boolean;
   unicode: boolean;
   theme: "dark" | "oled" | "light";
@@ -534,7 +538,7 @@ export interface UiPrefs {
   fadeOut: number;
   /** osu!mania scroll speed for the playfield preview; null = follow lazer's setting */
   scrollSpeed: number | null;
-  /** skin of the playfield (a lazer skin id); null = the one selected in lazer */
+  /** skin of the playfield (its id in the skin list); null = the one selected in lazer */
   playfieldSkin: string | null;
   /** the playfield's skin per ruleset ("0"–"3"), over `playfieldSkin` */
   modeSkins: Record<string, string>;
@@ -571,6 +575,16 @@ export interface UiPrefs {
   heart: { id: string | null; name: string | null };
   /** charts left out of the skills (lib/skills-left-out), by their chart key */
   skillsLeftOut: Record<string, LeftOutChart>;
+  /** how loud the sounds on clicks are, 0 (off) to 1 (ui/click-sounds) */
+  clickSounds: number;
+  /** the first start has asked about them; silent until then */
+  clickSoundsAsked: boolean;
+  /** the history lists your recent plays without the fails (they stay saved, and count as plays) */
+  hideFails: boolean;
+  /** the pages whose tour was gone through or skipped; all of them for who had Fumen before (lib/first-start.ts) */
+  toursSeen: string[];
+  /** the note about the feedback button was shown (views/feedback.ts), or isn't needed: somebody new */
+  feedbackTold: boolean;
 }
 
 /** A chart left out of the skills: what to call it (it may leave the library) and since when. */

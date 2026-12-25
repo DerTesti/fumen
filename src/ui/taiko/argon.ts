@@ -206,7 +206,7 @@ export class ArgonTaikoRenderer extends TrianglesRenderer {
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = css(colour);
-      ctx.font = `400 20px "Instrument Sans", system-ui, sans-serif`;
+      ctx.font = `400 20px "Nunito", system-ui, sans-serif`;
       ctx.letterSpacing = "10px";
       ctx.fillText(RESULT_TEXT[e.result], 5, 0);
     };

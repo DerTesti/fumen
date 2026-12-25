@@ -15,7 +15,7 @@ body.obs {
   background: transparent;
   overflow: hidden;
   color: var(--t1);
-  font-family: "Instrument Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-family: "Nunito", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   line-height: 1.35;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;

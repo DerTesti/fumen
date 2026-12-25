@@ -118,6 +118,15 @@ pub fn inspect_stable(dir: &Path) -> Option<StableInstall> {
 /// stable can keep its songs elsewhere: `BeatmapDirectory = …` in `osu!.<user>.cfg`, absolute or
 /// relative to stable's folder.
 fn songs_dir(dir: &Path) -> PathBuf {
+    match stable_config(dir, "BeatmapDirectory").map(PathBuf::from) {
+        Some(p) if p.is_absolute() => p,
+        Some(p) => dir.join(p),
+        None => dir.join("Songs"),
+    }
+}
+
+/// A setting in the player's `osu!.<user>.cfg`, if it's there and not empty.
+pub fn stable_config(dir: &Path, name: &str) -> Option<String> {
     let cfgs = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| {
         p.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
             let n = n.to_lowercase();
@@ -128,13 +137,12 @@ fn songs_dir(dir: &Path) -> PathBuf {
         let Ok(text) = std::fs::read_to_string(&cfg) else { continue };
         for line in text.lines() {
             let Some((key, value)) = line.split_once('=') else { continue };
-            if key.trim().eq_ignore_ascii_case("BeatmapDirectory") && !value.trim().is_empty() {
-                let p = PathBuf::from(value.trim());
-                return if p.is_absolute() { p } else { dir.join(p) };
+            if key.trim().eq_ignore_ascii_case(name) && !value.trim().is_empty() {
+                return Some(value.trim().to_string());
             }
         }
     }
-    dir.join("Songs")
+    None
 }
 
 /// stable's files by key: a key stands for a file in its Songs folder as it was when scanned

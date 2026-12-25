@@ -4,7 +4,7 @@ export const chart: Record<string, string> = {
   "Couldn't read this chart. {error}": "Dieses Chart ließ sich nicht lesen. {error}",
   "Note density": "Notendichte",
   "Notes per second": "Noten pro Sekunde",
-  "Notes per second · kiai shaded": "Noten pro Sekunde · Kiai schattiert",
+  "Notes per second, kiai shaded": "Noten pro Sekunde, Kiai schattiert",
   "Open playfield": "Spielfeld öffnen",
   "Play from here": "Ab hier abspielen",
   "Click the graph to move through the song.": "Klick auf den Graphen, um durch den Song zu springen.",
@@ -49,7 +49,7 @@ export const chart: Record<string, string> = {
   Chords: "Akkorde",
   Columns: "Spalten",
   "Column {i}: {n} notes": "Spalte {i}: {n} Noten",
-  "Left hand {left} · right hand {right}": "Linke Hand {left} · rechte Hand {right}",
+  "Left hand {left}, right hand {right}": "Linke Hand {left}, rechte Hand {right}",
   "middle column {pct}% of all notes": "mittlere Spalte {pct} % aller Noten",
 
   // pattern kinds
@@ -67,9 +67,9 @@ export const chart: Record<string, string> = {
 
   // rate
   Rate: "Rate",
-  "Half Time · {rate}×": "Half Time · {rate}×",
+  "Half Time, {rate}×": "Half Time, {rate}×",
   "Normal speed": "Normale Geschwindigkeit",
-  "Double Time · {rate}×": "Double Time · {rate}×",
+  "Double Time, {rate}×": "Double Time, {rate}×",
   Slower: "Langsamer",
   Faster: "Schneller",
 
@@ -166,8 +166,8 @@ export const chart: Record<string, string> = {
   "Columns flipped": "Spalten gespiegelt",
   "Fruits flipped left to right": "Früchte links-rechts gespiegelt",
   "Flipped left to right": "Links-rechts gespiegelt",
-  "Daycore · {rate}×": "Daycore · {rate}×",
-  "Nightcore · {rate}×": "Nightcore · {rate}×",
+  "Daycore, {rate}×": "Daycore, {rate}×",
+  "Nightcore, {rate}×": "Nightcore, {rate}×",
   "The pitch goes up and down with the speed, like Nightcore and Daycore": "Die Tonhöhe geht mit der Geschwindigkeit hoch und runter, wie bei Nightcore und Daycore",
   Pitch: "Tonhöhe",
   "only for {ruleset}": "nur für {ruleset}",

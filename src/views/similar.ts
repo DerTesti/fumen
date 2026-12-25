@@ -1,7 +1,7 @@
 /* similar.ts — "Similar maps" in the set page's chart panel: the difficulties in the library most
  * like this one (lib/similar.ts), closest first, each with what sets it apart. */
 import { thumbUrl } from "../lib/api";
-import { bpm, displayTitle, esc, srChip } from "../lib/format";
+import { bpm, displayTitle, esc, spans, srChip } from "../lib/format";
 import { differences, mainPattern, similarTo, type Similar } from "../lib/similar";
 import { store } from "../lib/store";
 import type { MapRow } from "../lib/types";
@@ -115,7 +115,7 @@ function row(target: MapRow, s: Similar): string {
   const bg = m.bg ?? set.bg;
   const trait = m.mode === 3 ? mainPattern(m) : m.bpm ? `${bpm(m.bpm)} BPM` : "";
   const apart = differences(target, m, s);
-  const sub = [esc(m.version), trait, apart.length ? apart.join(", ") : t("much the same")].filter(Boolean).join(" · ");
+  const sub = spans([esc(m.version), trait, apart.length ? apart.join(", ") : t("much the same")]);
   const pct = Math.round(s.score * 100);
   return `
     <div class="sim-row" data-map="${s.mapIdx}" role="button" tabindex="0">

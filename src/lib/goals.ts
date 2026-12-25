@@ -84,7 +84,7 @@ export function goalContext(h: Pick<History, "plays" | "stats">, maps: MapRow[],
     stats: h.stats,
     skillsFor(keys) {
       let s = cache.get(keys);
-      if (!s) cache.set(keys, (s = skills(bestPerChart(h.plays, mapIndex, maps, keys, { leftOut }))));
+      if (!s) cache.set(keys, (s = skills(bestPerChart(h.plays, mapIndex, maps, keys, { leftOut }), keys)));
       return s;
     },
   };
@@ -170,7 +170,7 @@ const roundSig = (v: number) => {
 /** "Jumpstream 4K", "Hours [Feru's HD]", "osu!mania pp" */
 export function goalTitle(goal: GoalSpec): string {
   if (goal.kind === "skill") return `${skillName(goal.skillset)} ${goal.keys}K`;
-  if (goal.kind === "osu-skill") return `${goal.label} · osu!standard`;
+  if (goal.kind === "osu-skill") return `osu!standard ${goal.label}`;
   if (goal.kind === "chart") return `${goal.title} [${goal.version}]`;
   return goal.metric === "pp" ? `${RULESET_LABEL[goal.ruleset]} pp` : t("{ruleset} rank", { ruleset: RULESET_LABEL[goal.ruleset] });
 }

@@ -1,5 +1,31 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-26",
+    "en": [
+      "New: Fumen has a new look, inspired by osu!lazer. Every page has its own colour, and all pages are at the top now.",
+      "New: You can keep the old look. Settings, Appearance, Design switches between New and Classic.",
+      "New: Home shows your last play, your week and this session.",
+      "New: osu!lazer's sounds for clicking, typing and menus. Fumen asks before it plays them, and Settings, Listening has their volume.",
+      "New: Skins from osu!stable work on the playfield.",
+      "New: A short tutorial explains each page. If you already use Fumen, you can start it in Settings, About.",
+      "New: Feedback button. Tell me what's broken or what you'd like, with a screenshot if you want.",
+      "New: Hide fails in History.",
+      "Changed: 6K and 7K skills no longer have Technical, because MinaCalc only works it out for 4K and 5K."
+    ],
+    "de": [
+      "Neu: Fumen hat ein neues Design, inspiriert von osu!lazer. Jede Seite hat ihre eigene Farbe, und alle Seiten sind jetzt oben.",
+      "Neu: Du kannst das alte Design behalten. Unter Einstellungen, Darstellung, Design wechselst du zwischen Neu und Classic.",
+      "Neu: Die Startseite zeigt deinen letzten Play, deine Woche und diese Session.",
+      "Neu: Die Sounds von osu!lazer beim Klicken, Tippen und in Menüs. Fumen fragt vorher, und die Lautstärke stellst du unter Einstellungen, Wiedergabe ein.",
+      "Neu: Skins aus osu!stable funktionieren im Spielfeld.",
+      "Neu: Ein kurzes Tutorial erklärt jede Seite. Wenn du Fumen schon benutzt, startest du es unter Einstellungen, Über.",
+      "Neu: Feedback-Knopf. Schreib mir, was kaputt ist oder was du dir wünschst, wenn du magst mit Screenshot.",
+      "Neu: Fails ausblenden im Verlauf.",
+      "Geändert: 6K- und 7K-Skills haben kein Technical mehr, weil MinaCalc es nur für 4K und 5K berechnet."
+    ]
+  },
+  {
     "version": "1.5.8",
     "date": "2026-11-28",
     "en": [

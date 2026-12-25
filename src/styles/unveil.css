@@ -1,0 +1,46 @@
+/* The new design comes over the old one (ui/unveil.ts, public/unveil.js), and the window after it
+   (views/new-look.ts). The plates and the mark are placed by their animations. */
+.uv-plate { position: absolute; top: 0; bottom: 0; left: 0; background: var(--c); overflow: hidden; will-change: transform; }
+/* osu!'s triangles on them, standing straight; over each other twice, to be seen on a bright colour */
+.uv-plate > i { position: absolute; inset: 0 -120px; background: var(--triangles) 0 0 / 900px, var(--triangles) 0 0 / 900px; transform: skewX(var(--unshear)); }
+.uv-plate:is(.uv-dark, .uv-light) > i { display: none; }
+
+.uv-logo { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: clamp(20px, 2.4vw, 44px); color: var(--on-accent); opacity: 0; will-change: transform; }
+.uv-logo.on { opacity: 1; }
+.uv-mark { width: clamp(110px, 12vw, 220px); overflow: visible; fill: currentColor; }
+.uv-mark rect { transform-box: fill-box; transform-origin: 50% 100%; }
+.uv-mark .uv-line { opacity: .5; transform-origin: 0 50%; }
+.uv-mark .uv-hold { opacity: .4; }
+.uv-logo b { display: flex; font-size: clamp(84px, 10.4vw, 190px); font-weight: 1000; line-height: 1.15; letter-spacing: -.035em; }
+.uv-logo b span { display: block; overflow: hidden; padding: 0 .02em; margin: 0 -.02em; }
+.uv-logo b i { display: block; font-style: normal; transform-origin: 0 100%; }
+.uv-logo em { align-self: center; padding: .1em .5em; margin-left: -.1em; font-size: clamp(26px, 2.9vw, 52px); font-style: normal; font-weight: 1000; background: var(--on-accent); color: var(--accent); border-radius: var(--r-md); }
+.uv-logo em span { display: block; transform: skewX(var(--unshear)); }
+
+/* ---------- This is Fumen 1.6 ---------- */
+.dialog.new-look { width: 690px; padding: 0; overflow: hidden auto; scrollbar-gutter: auto; }
+.dialog.new-look::before { display: none; }
+.nl-head { position: relative; padding: 26px 30px 24px; background: var(--triangles) 0 0 / 560px, var(--accent); color: var(--on-accent); }
+.nl-head h2 { font-size: var(--fs-hero); font-weight: 1000; letter-spacing: -.03em; line-height: 1.1; }
+.nl-head p { margin-top: 6px; font-size: var(--fs-14); font-weight: 700; line-height: 1.4; text-wrap: balance; }
+.nl-body { padding: 20px 30px 22px; }
+.nl-news { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 26px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-12); line-height: 1.45; color: var(--t1); }
+.nl-news li { display: flex; gap: 12px; text-wrap: pretty; }
+.nl-news .ic { flex: none; width: 21px; height: 21px; color: hsl(var(--nh) 100% 70%); }
+:root[data-theme="light"] .nl-news .ic { color: hsl(var(--nh) 80% 40%); }
+.nl-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 22px 0 0; padding: 0; border: 0; }
+.nl-pick legend { margin-bottom: 9px; padding: 0; font-size: var(--fs-14); font-weight: 900; }
+.nl-pick label { position: relative; display: block; border-radius: var(--r-lg); background: var(--surface-1); box-shadow: 0 0 0 1px var(--stroke); cursor: pointer; overflow: hidden; transition: box-shadow .12s linear, background-color .12s linear; }
+.nl-pick label:hover { background: var(--surface-2); }
+.nl-pick label:has(:checked) { box-shadow: 0 0 0 3px var(--accent); }
+.nl-pick label:has(:focus-visible) { outline: 2px solid var(--t1); outline-offset: 5px; }
+.nl-pick input { position: absolute; opacity: 0; }
+.nl-pick svg { display: block; width: 100%; }
+.nl-pick b { display: flex; align-items: center; justify-content: space-between; padding: 9px 13px 10px; font-size: var(--fs-13); font-weight: 900; }
+.nl-pick b .ic { width: 17px; height: 17px; color: var(--accent); opacity: 0; }
+.nl-pick :checked ~ b .ic { opacity: 1; }
+.nl-note { margin-top: 9px; font-size: var(--fs-12); color: var(--t2); }
+.nl-foot { display: flex; align-items: center; gap: 10px; margin-top: 20px; }
+.nl-foot .sounds-ask { margin: 0; }
+.nl-foot .btn-primary { margin-left: auto; }
+@media (max-height: 700px) { .nl-pick svg { display: none; } }
