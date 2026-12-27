@@ -88,7 +88,7 @@ osu!stable is only read, unless you turn on imports into stable yourself (behind
 
 ## Requirements
 
-- **Windows 10 or 11**, 64-bit, with **osu!lazer** on the same computer. Fumen finds its library by itself and updates itself.
+- **Windows 10 or 11**, 64-bit, with **osu!lazer** or **osu!stable** on the same computer. Fumen does the most with lazer. It finds the library by itself and updates itself.
 - **Linux** is in testing: AppImage, `.deb` and a PKGBUILD for Arch on the [Linux page](https://fumen.dertesti.dev/linux).
 - **macOS** comes later, once someone can test it.
 
