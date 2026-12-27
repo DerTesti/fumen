@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DerTesti/fumen/releases/latest"><img src="https://img.shields.io/github/v/release/DerTesti/fumen?style=flat-square&color=ff66ab&label=version" alt="Latest version"></a>
+  <a href="https://github.com/DerTesti/fumen/releases/latest"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffumen.dertesti.dev%2Fdownload%2Finfo&query=%24.version&prefix=v&label=version&style=flat-square&color=ff66ab" alt="Latest version"></a>
   <a href="https://fumen.dertesti.dev"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffumen.dertesti.dev%2Fapi%2Fstats&query=%24.users&label=players%20this%20month&style=flat-square&color=ff66ab" alt="Players this month"></a>
   <a href="https://fumen.dertesti.dev"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffumen.dertesti.dev%2Fapi%2Fstats&query=%24.downloads&label=downloads&style=flat-square&color=ff66ab" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-ff66ab?style=flat-square" alt="Licence GPL-3.0"></a>
