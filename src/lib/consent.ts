@@ -20,7 +20,8 @@ export async function startConsent(): Promise<void> {
   if (!isTauri) return;
   const noted = await api.notedBlock().catch(() => null);
   showFor(noted);
-  if (!store.settings?.termsAsked) await askTerms(false);
+  // turning them on checks already (twice at once would make two ids on a first start)
+  if (!store.settings?.termsAsked && (await askTerms(false))) return;
   if (store.settings?.online) await checkBlock(false);
 }
 

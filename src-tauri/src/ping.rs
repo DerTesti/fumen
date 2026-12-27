@@ -4,9 +4,14 @@
 //! start ping; the site still takes that from older versions.)
 
 use std::path::Path;
+use std::sync::Mutex;
+
+/// one caller at a time: two at once on a first start would each make an id
+static MAKING: Mutex<()> = Mutex::new(());
 
 /// The random id, made on the first start: 32 hex digits, tied to nothing.
 pub(crate) fn install_id(data_dir: &Path) -> Option<String> {
+    let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
     let path = data_dir.join("install-id");
     if let Ok(id) = std::fs::read_to_string(&path) {
         let id = id.trim().to_string();
@@ -41,6 +46,10 @@ mod tests {
         std::fs::write(dir.join("install-id"), "nope").unwrap();
         let b = install_id(&dir).unwrap();
         assert!(is_id(&b) && b != a);
+        // several at once on a first start: one id
+        std::fs::remove_file(dir.join("install-id")).unwrap();
+        let ids: Vec<_> = std::thread::scope(|s| (0..8).map(|_| s.spawn(|| install_id(&dir).unwrap())).collect::<Vec<_>>().into_iter().map(|t| t.join().unwrap()).collect());
+        assert!(ids.iter().all(|i| *i == ids[0]));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
