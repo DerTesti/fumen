@@ -89,6 +89,21 @@ jobs:
         env:
           # Fumen's build key (src-tauri/build.rs): only the maker's builds can use fumen.dertesti.dev
           FUMEN_BUILD_KEY: ${{ secrets.FUMEN_BUILD_KEY }}
+      # the reader as it ships, signed inside the app: with the hardened runtime .NET couldn't start
+      # there. A file that's no database has to come back as the reader's own error.
+      - name: The app's lazer reader starts
+        run: |
+          app=src-tauri/target/${{ matrix.target }}/release/bundle/macos/Fumen.app
+          codesign --verify --deep "$app"
+          codesign -dv "$app/Contents/MacOS/fumen-realm" 2>&1 | grep flags
+          head -c 65536 /dev/zero > no.realm
+          out=$("$app/Contents/MacOS/fumen-realm" probe no.realm 2>&1) || true
+          echo "$out"
+          case "$out" in
+            *CoreCLR*|*"shared library"*|*DllNotFound*|*TypeInitialization*) exit 1;;
+            "error "*) ;;
+            *) exit 1;;
+          esac
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: fumen-${{ matrix.target }}
