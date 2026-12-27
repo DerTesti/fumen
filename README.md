@@ -67,7 +67,7 @@ Fumen reads the library osu!lazer already has and gives you a better way through
 | | |
 |---|---|
 | **Add maps in bulk.** Paste every link from a pool, add every map you've played, or take everything a search on the mirrors finds. | **Collections everywhere.** Smart ones from a search, into osu!lazer, as a `collection.db`, or in the cloud for your other PCs. |
-| **While you play.** A score page after every pass, live numbers through tosu, an OBS overlay and your heart rate. | **Scores in the cloud.** Your plays and replays from lazer and stable, safe on a new PC. Opt in, free. |
+| **While you play.** A score page after every pass, live numbers through tosu, an OBS overlay and your heart rate. | **Scores in the cloud.** Your plays from lazer and stable and your lazer replays, safe on a new PC. Opt in, free. |
 | **Your week.** Sittings, time played, the skills that moved and the goals that got closer. | **Tournaments.** Map pools, matches straight from mp links, player stats and a stream overlay. |
 | **Library care.** Duplicates, broken files and what takes the space, deleted through lazer's own Delete. | **Your look.** The new design or the classic one, in Dark, OLED, Light and High contrast, in English or German. |
 | **Sounds like osu!.** lazer's own clicks and typing sounds, if you want them. | **Feedback.** A button in the app sends what's broken or missing straight to me, with a screenshot if you like. |
