@@ -234,8 +234,9 @@ export function showTour(all: readonly Step[], ended: (how: TourEnd) => void): (
   };
   document.addEventListener("keydown", onKey, true);
 
-  // a press beside the card leaves the focus on it
-  el.addEventListener("pointerdown", (e) => !card.contains(e.target as Node) && e.preventDefault());
+  // a press beside the card leaves the focus on it (mousedown: a pointerdown held back would also
+  // stop the bar from moving the window)
+  el.addEventListener("mousedown", (e) => !card.contains(e.target as Node) && e.preventDefault());
   el.addEventListener("click", (e) => {
     const act = (e.target as Element).closest<HTMLElement>("[data-act]")?.dataset.act;
     if (act === "skip") end("skipped");

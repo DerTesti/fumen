@@ -208,6 +208,31 @@ fn open_inspector(window: tauri::WebviewWindow) {
     drop(window);
 }
 
+/// The size the window starts with on a screen with `area` free (both logical): what it asks for
+/// where that fits, else a bit less than the screen, so its edges and buttons can be reached.
+fn start_size(wanted: (f64, f64), min: (f64, f64), area: (f64, f64)) -> Option<(f64, f64)> {
+    if wanted.0 <= area.0 && wanted.1 <= area.1 {
+        return None;
+    }
+    let fit = |wanted: f64, min: f64, area: f64| wanted.min((area * 0.9).floor()).max(min);
+    Some((fit(wanted.0, min.0, area.0), fit(wanted.1, min.1, area.1)))
+}
+
+/// Makes the main window smaller when it starts bigger than the screen (tauri.conf.json's size on
+/// a 1366 × 768 laptop, say).
+fn fit_screen(app: &tauri::App) {
+    let Some(config) = app.config().app.windows.iter().find(|w| w.label == "main") else { return };
+    let Some(window) = app.get_webview_window("main") else { return };
+    let monitor = window.current_monitor().ok().flatten().or_else(|| window.available_monitors().ok()?.into_iter().next());
+    let Some(monitor) = monitor else { return };
+    let area = monitor.work_area().size.to_logical::<f64>(monitor.scale_factor());
+    let min = (config.min_width.unwrap_or(0.0), config.min_height.unwrap_or(0.0));
+    if let Some((width, height)) = start_size((config.width, config.height), min, (area.width, area.height)) {
+        let _ = window.set_size(tauri::LogicalSize::new(width, height));
+        let _ = window.center();
+    }
+}
+
 /// Linux: the system for a performance report (the render test's "Copy report"), as label and
 /// value pairs; what can't be read is left out. Empty elsewhere.
 #[tauri::command]
@@ -2648,6 +2673,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            fit_screen(app);
             let data_dir = app.path().app_data_dir()?;
             let config_dir = app.path().app_config_dir()?;
             let cache_dir = app.path().app_cache_dir()?;
@@ -2835,6 +2861,18 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_window_starts_no_bigger_than_the_screen() {
+        let size = |area| super::start_size((1440.0, 900.0), (1000.0, 640.0), area);
+        assert_eq!(size((1920.0, 1040.0)), None);
+        assert_eq!(size((1440.0, 900.0)), None);
+        assert_eq!(size((1366.0, 728.0)), Some((1229.0, 655.0)));
+        // wide enough, not high enough
+        assert_eq!(size((2560.0, 800.0)), Some((1440.0, 720.0)));
+        // never below what the window allows
+        assert_eq!(size((1024.0, 600.0)), Some((1000.0, 640.0)));
+    }
+
     #[test]
     fn the_window_stays_on_fumen() {
         let ok = |u: &str| super::own_page(&tauri::Url::parse(u).unwrap());

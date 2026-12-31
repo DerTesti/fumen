@@ -810,18 +810,19 @@ async function initWindow(): Promise<void> {
     void sync();
   }
   // the bar is full of tabs, so the window moves with a drag that starts anywhere on it; a press
-  // that stays where it is remains a click
-  $<HTMLElement>(".toolbar").addEventListener("pointerdown", (down) => {
+  // that stays where it is remains a click. (Mouse events, not pointer events: the window manager
+  // keeps the release after a drag, and WebKitGTK then sends no pointerdown for the next press)
+  $<HTMLElement>(".toolbar").addEventListener("mousedown", (down) => {
     const at = down.target as HTMLElement;
     if (down.button !== 0 || at.closest(".search, .win-controls") || at.hasAttribute("data-tauri-drag-region")) return;
     const off = new AbortController();
     const { signal } = off;
-    window.addEventListener("pointermove", (e) => {
+    window.addEventListener("mousemove", (e) => {
       if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
       off.abort();
       void win.startDragging();
     }, { signal });
-    for (const end of ["pointerup", "pointercancel", "blur"]) window.addEventListener(end, () => off.abort(), { signal });
+    for (const end of ["mouseup", "dragstart", "blur"]) window.addEventListener(end, () => off.abort(), { signal });
   });
   // lazer may change while Fumen is open: check when the window regains focus
   let lastCheck = 0;
